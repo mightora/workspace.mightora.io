@@ -11,6 +11,6 @@
     "test": "node --test"
   },
   "dependencies": {
-    "unkernel": "0.3.0"
+    "unkernel": "0.3.0-261202-b033dc7"
   }
 }
