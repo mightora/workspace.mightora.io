@@ -10,6 +10,12 @@ const sources={'shared.css':shared+'shared.css','components.js':shared+'componen
 for(const [name,url] of Object.entries(sources)){const res=await fetch(url);if(!res.ok)throw Error('Brand asset '+name+': '+res.status);let bytes=Buffer.from(await res.arrayBuffer());if(name==='shared.css')bytes=Buffer.from(bytes.toString().replaceAll(shared+'ian-tweedie-presenting-4.png','/brand/author-bg.png'));await writeFile('dist/brand/'+name,bytes);}
 const html=await import('node:fs/promises').then(fs=>fs.readFile('dist/index.html','utf8'));await writeFile('dist/index.html',html.replaceAll(sources['logo.png'],'/brand/logo.png'));
 await writeFile('dist/brand/author.json','{}');
-await writeFile('dist/brand/footer.json',JSON.stringify({sections:[{column:1,position:1,title:'Mightora',links:[{name:'All tools',url:'https://mightora.io'},{name:'Workspace',url:'/'}]},{column:2,position:1,title:'Resources',links:[{name:'GitHub',url:'https://github.com/mightora/workspace.mightora.io'},{name:'TechTweedie',url:'https://techtweedie.github.io'}]}]}));
+// Use the actual central footer, not a site-specific approximation.
+const footerResponse=await fetch(shared+'footer.yaml');if(!footerResponse.ok)throw Error('Central footer: '+footerResponse.status);
+const yamlText=await footerResponse.text();
+const {createRequire}=await import('node:module');const require=createRequire(import.meta.url);await cp('dist/brand/js-yaml.min.js','dist/brand/js-yaml.cjs');const yaml=require('../dist/brand/js-yaml.cjs');await rm('dist/brand/js-yaml.cjs');
+const footer=yaml.load(yamlText);if(!Array.isArray(footer.sections)||footer.sections.length<3||!Array.isArray(footer.brands))throw Error('Invalid central footer');
+for(const [i,brand] of footer.brands.entries()){const url=new URL(brand.logo);if(url.protocol!=='https:')throw Error('Invalid footer logo');const res=await fetch(url);if(!res.ok)throw Error('Footer logo: '+res.status);const ext=url.pathname.split('.').pop();if(!/^(png|jpg|jpeg|webp|svg)$/i.test(ext))throw Error('Unsupported footer image');const name='footer-brand-'+i+'.'+ext;await writeFile('dist/brand/'+name,Buffer.from(await res.arrayBuffer()));brand.logo='/brand/'+name;}
+await writeFile('dist/brand/footer.json',JSON.stringify(footer));
 async function walk(dir,prefix=''){const files=[];for(const e of await readdir(dir,{withFileTypes:true})){const p=prefix+e.name;if(e.isDirectory())files.push(...await walk(join(dir,e.name),p+'/'));else if(!p.endsWith('.map')&&!p.endsWith('.mts')&&!p.startsWith('runtime/node')&&!p.startsWith('runtime/cli'))files.push('/'+p);}return files;}
 const files=(await walk('dist')).filter(p=>p!='/sw.js'&&p!='/_headers');await writeFile('dist/assets.json',JSON.stringify(files));
