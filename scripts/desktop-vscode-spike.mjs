@@ -112,14 +112,14 @@ try{
   await page.evaluate(async env=>{
     await window.launch('dbus-run-session',['--','xfce4-session'],{env});
   },env);
-  const windows=await waitFor('xwininfo',['-root','-tree'],{env},/xfce4-panel|xfdesktop|Xfce/i,45);
+  const windows=await waitFor('xwininfo',['-root','-tree'],{env},/xfce4-panel|xfdesktop/i,45);
   console.log('Xfce windows:',windows.slice(-4000));
   await page.evaluate(async env=>{
     await window.launch('x11vnc',['-localhost','-rfbport','5900','-nopw','-forever','-shared','-display',':1'],{env});
   },env);
   // Prove the actual guest RFB endpoint is accessible ONLY over vm.connect.
   const rfb=await page.evaluate(async()=>{
-    const sock=await window.machine.connect(5900);
+    let sock,last;for(let i=0;i<60;i++){try{sock=await window.machine.connect(5900);break;}catch(e){last=e;await new Promise(r=>setTimeout(r,500));}}if(!sock)throw last;
     const reader=sock.readable.getReader();
     const {value}=await reader.read();
     await reader.cancel();sock.close?.();
