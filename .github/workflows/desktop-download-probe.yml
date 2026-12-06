@@ -1,0 +1,50 @@
+name: Desktop upstream download feasibility
+on:
+  push:
+    branches: [roadmap/desktop-profile]
+    paths: ['.github/workflows/desktop-download-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Verify upstream CORS and pinned bytes
+        run: |
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          import {createServer} from 'node:http';
+          const server=createServer((q,r)=>{r.writeHead(200,{'Content-Type':'text/html','Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'});r.end('<!doctype html>Download probe');});
+          await new Promise(r=>server.listen(0,'127.0.0.1',r));
+          const browser=await chromium.launch({headless:true});
+          try{
+            const page=await browser.newPage();await page.goto('http://127.0.0.1:'+server.address().port);
+            for(const url of [
+              'https://github.com/pithings/unkernel/releases/download/v0.3.0-261202-b033dc7/debian.erofs',
+              'https://mirror.unkernel.dev/github/pithings/unkernel/releases/download/v0.3.0-261202-b033dc7/debian.erofs',
+              'https://github.com/VSCodium/vscodium/releases/download/1.126.04524/codium_1.126.04524_arm64.deb',
+              'https://download.vscodium.com/debs/dists/vscodium/main/binary-arm64/Packages',
+              'https://repo.vscodium.dev/debs/dists/vscodium/main/binary-arm64/Packages',
+              'https://deb.debian.org/debian/pool/main/x/xfce4-session/xfce4-session_4.20.2-2_arm64.deb',
+              'https://ftp.debian.org/debian/pool/main/x/xfce4-session/xfce4-session_4.20.2-2_arm64.deb'
+            ]){
+              const result=await page.evaluate(async url=>{
+                try{
+                  const r=await fetch(url,{credentials:'omit',signal:AbortSignal.timeout(90000)});
+                  if(!r.ok)return {url,status:r.status};
+                  const b=await r.arrayBuffer();
+                  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),n=>n.toString(16).padStart(2,'0')).join('');
+                  return {url,status:r.status,bytes:b.byteLength,hash,...(url.endsWith('/Packages')?{index:new TextDecoder().decode(b).slice(0,4000)}:{})};
+                }catch(e){return {url,error:e.message};}
+              },url);
+              console.log('UPSTREAM_RESULT='+JSON.stringify(result));
+            }
+          }finally{await browser.close();server.close();}
+          JS
