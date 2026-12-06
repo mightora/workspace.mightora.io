@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/desktop-acceptance.yml'
       - 'scripts/desktop-source-inventory.py'
+      - 'scripts/build-desktop-bundle.mjs'
+      - 'src/desktop-bundle.js'
 permissions:
   contents: read
 jobs:
@@ -45,6 +47,10 @@ jobs:
           '
           sudo chown -R "$(id -u):$(id -g)" probe-bundle
           du -sh probe-bundle/packages
+      - name: Verify single-file local setup (never publish bundle)
+        run: |
+          node scripts/build-desktop-bundle.mjs /tmp/mightora-desktop.mwdeb --from-directory probe-bundle/packages
+          MIGHTORA_LOCAL_BUNDLE=/tmp/mightora-desktop.mwdeb node scripts/browser-smoke.mjs --local-desktop
       - name: Generate CI-only package manifest (never published)
         run: |
           mkdir -p dist/desktop-packages
