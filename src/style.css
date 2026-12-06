@@ -4,3 +4,5 @@
 #terminal{height:clamp(320px,55vh,650px)}#linux-text{display:block;width:100%;min-height:220px;resize:vertical;font:14px/1.55 var(--font-mono);background:var(--bg);color:var(--text);margin:.4rem 0}#linux-active{font:13px var(--font-mono);overflow-wrap:anywhere}#linux-file-list{flex:1;min-width:0}#legacy summary,#workspace details summary{cursor:pointer;font-weight:600}#legacy[open]>summary{margin-bottom:1rem}#legacy .workspace-card{box-shadow:none} @media(max-width:720px){#terminal{height:380px}#linux-file-list{flex-basis:100%}}
 
 #linux-display{display:block;width:100%;height:auto;max-height:72vh;object-fit:contain;background:#111827;border-radius:var(--radius);touch-action:none}#linux-display:fullscreen{width:100vw;height:100vh;max-height:none;object-fit:contain;background:#111827}#environment{max-width:100%}
+
+#xfce-display{width:100%;aspect-ratio:4/3;background:#111827;overflow:hidden;border-radius:var(--radius)}#xfce-display:fullscreen{width:100vw;height:100vh;aspect-ratio:auto;background:#111827}#desktop-launch-controls{align-items:center}#desktop-description{max-width:70ch}
