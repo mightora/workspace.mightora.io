@@ -2,6 +2,8 @@
 
 ## Latest session
 
+PR #1 merged into main at `16e7dfb439b451533de397b15741e4149e9d325d` after final branch [CI 47623756677](https://github.com/mightora/workspace.mightora.io/actions/runs/47623756677) passed both build and browser jobs. End-of-session implementation reference is that merge commit; this checkpoint is a subsequent documentation-only commit. Merged-main [CI 47623842361](https://github.com/mightora/workspace.mightora.io/actions/runs/47623842361) and [GitHub Pages 47623842336](https://github.com/mightora/workspace.mightora.io/actions/runs/47623842336) were in progress at last observation; verify actual conclusions, then live-domain routing separately. No production DNS changes.
+
 Started from main `fbd64e21eae76cb1b2643df1401e8c9ec332302a`. Initial CI [47622706899](https://github.com/mightora/workspace.mightora.io/actions/runs/47622706899) and Pages [47622706892](https://github.com/mightora/workspace.mightora.io/actions/runs/47622706892) passed; browser behavior was unverified.
 
 Work on [PR #1](https://github.com/mightora/workspace.mightora.io/pull/1), branch `roadmap/browser-acceptance`. Last code/test commit with complete passing evidence: `1e03461459d725c3a3c5072dd0cec6912a7f2f54`. Latest pipeline implementation commit before this checkpoint: `d0473bd0343b1b42c50ce1b53f73808fec8ea77d`; recheck its CI and final branch/main head (this documentation commit follows it).
@@ -30,7 +32,7 @@ Work on [PR #1](https://github.com/mightora/workspace.mightora.io/pull/1), branc
 
 ## Next highest-priority unblocked task
 
-Recheck PR #1 head and CI; merge only verified changes, verify Pages workflow and release evidence, then resolve existing licence/source compliance and lockfile. Add release/build commit marker and live-origin header/HTTP smoke tests to establish safe Pages cutover. Continue cache versioning/atomic offline preparation and persistent-profile cold restart, terminal resize/interrupt and project safety. No production routing change without origin/TLS validation and rollback. Follow ROADMAP dependency order.
+PR #1 is merged. Verify the merged-main Pages workflow and release evidence, then resolve existing licence/source compliance and lockfile. The pinned upstream README, LICENSE, LICENSE-MIT, THIRD-PARTY.md and package.json were inspected at b033dc7: SDK MIT and Linux GPL-2.0, upstream kernel/build components and BusyBox/graphics have their own notices; complete corresponding-source availability for exact distributed binaries still requires review. No additional runtime package was introduced. Add release/build commit marker and live-origin header/HTTP smoke tests to establish safe Pages cutover. Continue cache versioning/atomic offline preparation and persistent-profile cold restart, terminal resize/interrupt and project safety. No production routing change without origin/TLS validation and rollback. Follow ROADMAP dependency order.
 
 ## Session log format
 
