@@ -1,5 +1,6 @@
 import {cachedRangeResponse} from './range.js';
 import {activeCache,prepareSnapshot} from './offline.js';
+import {IMAGE_CACHE,IMAGE_PREFIX,environmentForPath} from './environments.js';
 let preparing=false;
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
@@ -17,7 +18,21 @@ self.addEventListener('message',e=>{
   })());
 });
 self.addEventListener('fetch',e=>{
-  if(e.request.method!=='GET'||new URL(e.request.url).origin!==self.location.origin)return;
+  const url=new URL(e.request.url);
+  if(url.origin!==self.location.origin)return;
+  if(url.pathname.startsWith(IMAGE_PREFIX)){
+    e.respondWith((async()=>{
+      const env=environmentForPath(url.pathname);
+      if(!env||url.search||!['GET','HEAD'].includes(e.request.method))return new Response('Unknown local image',{status:404});
+      const cache=await caches.open(IMAGE_CACHE);
+      const stored=await cache.match(url.href);
+      if(!stored||stored.headers.get('X-Mightora-Image-SHA256')!==env.sha256||stored.headers.get('Content-Length')!==String(env.bytes))return new Response('Import this image first',{status:404});
+      if(e.request.method==='HEAD')return new Response(null,{status:200,headers:stored.headers});
+      const range=e.request.headers.get('range');
+      return range?(await cachedRangeResponse(stored,range)||new Response(null,{status:416,headers:{'Content-Range':'bytes */'+env.bytes}})):stored;
+    })());return;
+  }
+  if(e.request.method!=='GET')return;
   e.respondWith((async()=>{
     try{return await fetch(e.request);}
     catch(err){
