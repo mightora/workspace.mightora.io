@@ -1,25 +1,37 @@
 # Development status — 2026-12-06
 
-This is a dated checkpoint, not live truth. Recheck at every session.
+## Latest session
 
-Baseline commit d72f3d95a060f4b622c1358919ded9a16d1f690f; CI https://github.com/mightora/workspace.mightora.io/actions/runs/47621990397 passed; GitHub Pages https://github.com/mightora/workspace.mightora.io/actions/runs/47621990332 passed. Public repository. Production CNAME still points to Cloudflare Pages; scoped isolation rule exists. Production origin switch, browser verification and retirement outstanding.
+Started from main `fbd64e21eae76cb1b2643df1401e8c9ec332302a`. Initial CI [47622706899](https://github.com/mightora/workspace.mightora.io/actions/runs/47622706899) and Pages [47622706892](https://github.com/mightora/workspace.mightora.io/actions/runs/47622706892) passed; browser behavior was unverified.
+
+Work on [PR #1](https://github.com/mightora/workspace.mightora.io/pull/1), branch `roadmap/browser-acceptance`. Last code/test commit with complete passing evidence: `1e03461459d725c3a3c5072dd0cec6912a7f2f54`. Latest pipeline implementation commit before this checkpoint: `d0473bd0343b1b42c50ce1b53f73808fec8ea77d`; recheck its CI and final branch/main head (this documentation commit follows it).
+
+- Implemented real shell readiness probe and guarded terminal input/shutdown; no new guest runtime or networking.
+- Implemented cached single byte-range fallback (206/416), four unit tests, module service worker.
+- Added real Chromium browser smoke harness with local isolation-enabled static test server, CI browser job, and Pages release dependency on reusable CI. Pages gate itself is implemented-unverified until a Pages run executes it.
+- First browser run [47623345226](https://github.com/mightora/workspace.mightora.io/actions/runs/47623345226) failed before running tests because ubuntu-latest resolved to Ubuntu 26.04, unsupported by Playwright 1.56.1. Pin browser runner to ubuntu-24.04; ordinary build passed.
+- [CI 47623501792](https://github.com/mightora/workspace.mightora.io/actions/runs/47623501792) passed Node 24.22.3 install, 11/11 tests (including four range tests), build and production dependency audit (0 reported vulnerabilities); Chromium 141.0.7390.37 on Ubuntu 24.04 passed real Linux uname, stdin/stdout/stderr and exit status, interactive terminal, project staging, graceful stop, OPFS reload, offline cached 206 exact bytes, disconnected page reopen/boot/persistence and no external HTTP requests observed by the Playwright context. No claim of entire browser process cold restart, zero all-browser traffic, installability, cross-browser or production acceptance.
+- Production Cloudflare API rechecked: workspace.mightora.io CNAME workspace-mightora-io.pages.dev, proxied; scoped response transform enabled (COOP same-origin, COEP require-corp, CORP same-origin). GitHub Pages hostname/TLS origin and live HTTP/browser not established; do not cut over or retire Cloudflare Pages until verified. No DNS or infrastructure changed. Local shell git clone failed DNS resolution for github.com; CI supplied actual browser testing.
+- Licence/source obligations for existing runtime, lockfile, CodeQL, badges and provenance still open; no new third-party assets added to runtime. Existing OPFS and project schema untouched. Browser guest internet remains off.
 
 | Item | State |
 |---|---|
-| Static build/CI and Pages pipeline | Verified workflow success |
-| Shared UI, full central footer, local assets | Implemented; visual/offline testing pending |
-| Unkernel BusyBox boot, disk, xterm terminal | Implemented-unverified in actual browser |
-| Monaco, multiple projects, import/export, templates | Implemented-unverified in actual browser |
-| Guest file staging | One-way copy to /tmp; not live sync |
+| Static build/CI and Pages pipeline | Prior main deployment verified; new Pages gate pending execution |
+| Shared UI, full central footer, local assets | Implemented; visual/offline asset completeness pending |
+| Unkernel BusyBox boot, disk, xterm terminal | Verified on local CI Chromium for tested flows; resize/interrupt, unsupported browsers, production pending |
+| Monaco, multiple projects, import/export, templates | Monaco visible and default shell project executes in CI; project switching/import/backup not fully browser-tested |
+| Guest file staging | One-way copy verified; not live sync |
 | HTML preview | Single-file sandbox; security/behavior verification pending |
 | JSON/base64/URL utilities | Unit tests passed; browser tests pending |
 | Python/Node/C# templates | Source only; actual runtimes not implemented |
 | Git, SQLite, Debian/Xfce, full Code-OSS IDE | Planned |
-| PWA cache | Implemented-unverified; range handling, versioning, offline cold boot outstanding |
-| CodeQL, lockfile, root licence, verifiable badges, source compliance | Outstanding; repo tree inspected, no root licence/lockfile/CodeQL workflow found |
+| PWA cache | Cached ranges and disconnected page reopen verified in same context; atomic versioning, quota, full cold launch and installability outstanding |
+| CodeQL, lockfile, root licence, verifiable badges, source compliance | Outstanding |
 
-## Start here
-First establish actual browser smoke tests with pinned Unkernel SDK, verify runtime API (including terminal resize, boot readiness and shutdown), run shell/project persistence and offline restart. Diagnose and fix failures rather than assuming the UI works. In parallel verify GitHub Pages cutover prerequisites; preserve production fallback. Then secure/rework storage and guest sync, implement real language environments and proceed by roadmap dependencies. Audit licensing/source distribution and security before adding packaged images. Add reliable regression/CI coverage and record results.
+## Next highest-priority unblocked task
+
+Recheck PR #1 head and CI; merge only verified changes, verify Pages workflow and release evidence, then resolve existing licence/source compliance and lockfile. Add release/build commit marker and live-origin header/HTTP smoke tests to establish safe Pages cutover. Continue cache versioning/atomic offline preparation and persistent-profile cold restart, terminal resize/interrupt and project safety. No production routing change without origin/TLS validation and rollback. Follow ROADMAP dependency order.
 
 ## Session log format
+
 Date / agent; starting and ending commit; tasks changed; tests and run URLs; production state; blockers and attempted fixes; next unblocked task. Keep latest status concise, append meaningful decisions to docs/DECISIONS.md, update ROADMAP and CHANGELOG as appropriate.

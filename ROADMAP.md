@@ -13,9 +13,9 @@ Execution order: resolve prerequisites first; use AGENTS.md, docs/STATUS.md and 
 
 ## Execution backlog and gates
 - [ ] P0: verify GitHub Pages production cutover and browser isolation; preserve rollback.
-- [ ] P0: real browser boot/terminal, project staging and persistence; Playwright smoke tests and runtime API fixes.
+- [ ] P0: real browser boot/terminal, project staging and persistence; Playwright smoke tests and runtime API fixes. **Partial evidence:** Chromium 141 on Ubuntu 24.04 passed actual shell, terminal, project staging, shutdown and OPFS reload in [CI 47623501792](https://github.com/mightora/workspace.mightora.io/actions/runs/47623501792) at commit `1e03461459d725c3a3c5072dd0cec6912a7f2f54`; resize/interrupt, other browsers and production acceptance remain open.
 - [ ] P0: lockfile, licence/source compliance, CodeQL/dependency scanning, genuine quality badges and build provenance.
-- [ ] P0: offline cold boot, cache versioning, quota/range support and disconnected network test.
+- [ ] P0: offline cold boot, cache versioning, quota/range support and disconnected network test. **Partial evidence:** same CI run passed cached 206 response, disconnected page reopen, Linux execution and OPFS persistence in the same browser context; 4 byte-range unit tests passed. Atomic cache versions, quota/partial-download recovery, persistent-profile cold launch, installability and live-origin checks remain open.
 - [ ] P1: multiple-project reliability and bidirectional guest filesystem with conflicts, safe backups and restore.
 - [ ] P1: real Python and Node.js runtimes; offline examples and tests; TypeScript, local Git, SQLite.
 - [ ] P1: environment catalogue, pinned downloadable image manifests, integrity/size checks and optional caching.
