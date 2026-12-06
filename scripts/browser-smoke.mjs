@@ -76,7 +76,38 @@ try {
     await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Linux exited:'),{},{timeout:60000});
     assert.equal(await page.locator('#boot').isEnabled(),true);
   };
-  if(process.argv.includes('--desktop')){
+  if(process.argv.includes('--upstream-images')){
+    await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+    await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+    assert.equal(await page.locator('#launch-desktop').isVisible(),false,'public launcher must remain gated without packages');
+    for(const id of ['alpine','debian']){
+      await page.locator('#environment').selectOption(id);
+      assert.match(await page.locator('#environment-status').textContent(),/Checking|Linux|Debian/);
+      await boot();
+      assert.match((await exec('cat',['/etc/os-release'])).stdout,new RegExp('ID='+id));
+      assert.equal((await exec('sh',['-c','printf "%s" "$1" > /data/workspace/automatic-image.txt','sh',id])).exitCode,0);
+      assert.equal(await page.locator('#linux-display').isVisible(),false,'inactive graphics should not show a blank canvas');
+      await stop();
+    }
+    assert.ok(external.some(u=>u.endsWith('/alpine.erofs'))&&external.some(u=>u.endsWith('/debian.erofs')),'actual upstream requests');
+    const downloads=external.length;
+    await page.locator('#offline').click();
+    await page.waitForFunction(()=>/Offline assets cached|Offline preparation failed/.test(document.querySelector('#status').textContent),{},{timeout:240000});
+    assert.match(await page.locator('#status').textContent(),/^Offline assets cached/);
+    await context.close();
+    await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});
+    const beforeColdBoot=requestCount;
+    context=await chromium.launchPersistentContext(profile,{headless:true,offline:true});
+    context.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin+'/'))external.push(r.url());});
+    page=await context.newPage();await page.goto(origin,{waitUntil:'load',timeout:60000});
+    for(const id of ['alpine','debian']){
+      await page.locator('#environment').selectOption(id);await boot();
+      assert.equal((await exec('cat',['/data/workspace/automatic-image.txt'])).stdout,id);await stop();
+    }
+    assert.equal(external.length,downloads,'no further upstream requests after cold restart');
+    assert.equal(requestCount,beforeColdBoot);
+    console.log('PASS real automatic first-launch downloads of Alpine and Debian and cold offline restart without manual import');
+  }else if(process.argv.includes('--desktop')){
     await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
     await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
     await page.locator('#launch-desktop').waitFor({state:'visible',timeout:30000});
