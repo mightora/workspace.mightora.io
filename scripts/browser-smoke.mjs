@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
-import { stat, mkdtemp, rm } from 'node:fs/promises';
+import { stat, mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve, sep, extname } from 'node:path';
 import { chromium } from 'playwright';
@@ -162,8 +162,31 @@ try {
     await boot();
     assert.equal((await exec('cat',['/data/mightora-smoke.txt'])).stdout,'persistent-smoke');
     assert.notEqual((await exec('cat',['/data/workspace/environment.txt'])).exitCode,0);
-    const graphic=await exec('sh',['-c','command -v glimmer || true']);
-    console.log('Bundled graphical app:',graphic.stdout);
+    if(process.env.MIGHTORA_DISPLAY_PROBE){
+      const binary=(await readFile(process.env.MIGHTORA_DISPLAY_PROBE)).toString('base64');
+      const copied=await exec('sh',['-c','base64 -d > /tmp/mightora-display-probe && chmod 700 /tmp/mightora-display-probe'],{input:binary});
+      assert.equal(copied.exitCode,0,copied.stderr);
+      await page.evaluate(async()=>{
+        const vm=(await import('/app.js')).getMachine();
+        const process=await vm.spawn('/tmp/mightora-display-probe',[],{pty:false});
+        window.displayProbe={process,out:'',err:''};
+        process.stdout.pipeTo(new WritableStream({write:b=>window.displayProbe.out+=new TextDecoder().decode(b)})).catch(()=>{});
+        process.stderr.pipeTo(new WritableStream({write:b=>window.displayProbe.err+=new TextDecoder().decode(b)})).catch(()=>{});
+      });
+      const pixel=(r,g,b)=>page.waitForFunction(([r,g,b])=>{
+        const canvas=document.querySelector('#linux-display');
+        const p=canvas.getContext('2d').getImageData(canvas.width>>1,canvas.height>>1,1,1).data;
+        return canvas.dataset.live==='true'&&Math.abs(p[0]-r)<8&&Math.abs(p[1]-g)<8&&Math.abs(p[2]-b)<8;
+      },[r,g,b],{timeout:20000});
+      await pixel(210,25,35);
+      await page.locator('#linux-display').focus();
+      await page.keyboard.press('a');
+      await pixel(20,200,40);
+      await page.locator('#linux-display').click();
+      await pixel(20,40,220);
+      await page.waitForFunction(()=>window.displayProbe.out.includes('Guest received keyboard and pointer'),{},{timeout:10000});
+      console.log('PASS real ARM64 Linux framebuffer rendered to canvas and guest received keyboard/pointer events');
+    }
     await stop();
     console.log('PASS verified image imports, actual Alpine and Debian boots, separate persistent disks and framebuffer devices');
   }
