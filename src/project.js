@@ -1,0 +1,4 @@
+export const KEY='mightora.workspace.project.v1';
+export function validName(name){return typeof name==='string'&&name.length>0&&name.length<=180&&name.split('/').every(p=>p!=='.'&&p!=='..'&&/^[a-zA-Z0-9_. -]+$/.test(p));}
+export function validateProject(value){if(!value||value.version!==1||!Array.isArray(value.files)||value.files.length>250)throw Error('Invalid project archive');const names=new Set();let total=0;for(const f of value.files){if(!f||!validName(f.name)||typeof f.content!=='string'||names.has(f.name))throw Error('Invalid or duplicate file');names.add(f.name);total+=f.content.length;if(total>2000000)throw Error('Project exceeds 2 million characters');}return {version:1,files:value.files.map(f=>({name:f.name,content:f.content}))};}
+export function initialProject(){return {version:1,files:[{name:'hello.sh',content:'#!/bin/sh\necho "Hello from Mightora Workspace"\nuname -a\n'},{name:'README.md',content:'# My workspace\nStart Linux and run hello.sh.\n'}]};}
