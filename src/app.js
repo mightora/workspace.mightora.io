@@ -2,6 +2,7 @@ import {initWorkspace} from './linux-files.js';
 import {environment,imageAvailable,importImage,bootOptions,ensureImage} from './environments.js';
 import {createDisplay} from './display.js';
 import {createDesktop,provisionDesktop} from './desktop.js';
+import {readDesktopBundle} from './desktop-bundle.js';
 
 const $=id=>document.getElementById(id);
 let vm,starting=false,stopping=false,importing=false,prompt,term,fit,terminalData,activeEnvironment=null;
@@ -9,11 +10,12 @@ const status=t=>$('status').textContent=t;
 const envStatus=t=>$('environment-status').textContent=t;
 const display=createDisplay($('linux-display'),$('display-status'),$('display-fullscreen'));
 const DESKTOP_READY='mightora.desktop.provisioned.v1';
-let desktopEnabled=false;
+let desktopEnabled=false,localDesktopBundle=null;
 const desktop=createDesktop($('xfce-display'),message=>{$('display-status').textContent=message;controls(!!vm);});
 async function checkDesktopRelease(){
   try{const res=await fetch('/desktop-bundle.json',{cache:'no-store'});const m=res.ok?await res.json():null;desktopEnabled=m?.schema===1&&m?.profile==='debian-desktop'&&Array.isArray(m.packages)&&m.packages.length>0;}catch{}
   if(!desktopEnabled){try{desktopEnabled=localStorage.getItem(DESKTOP_READY)==='true'&&await imageAvailable('desktop');}catch{}}
+  if(localDesktopBundle)desktopEnabled=true;
   $('environment').querySelector('[value=desktop]').hidden=!desktopEnabled;
   $('desktop-launch-controls').hidden=!desktopEnabled;
   if(desktopEnabled)$('desktop-description').textContent='Launch Desktop to automatically prepare Xfce and VSCodium. Your desktop, files and applications remain on this device.';
@@ -27,6 +29,7 @@ function controls(running){
   $('input').disabled=!running||starting||stopping;
   $('send').disabled=!running||starting||stopping;
   $('environment').disabled=running||starting||importing;
+  $('desktop-import').disabled=running||starting||importing;
   $('launch-desktop').disabled=!desktopEnabled||running||starting||importing;
   $('desktop-stop').disabled=!running||starting||stopping||activeEnvironment!=='desktop';
   $('desktop-fullscreen').hidden=activeEnvironment!=='desktop';
@@ -58,6 +61,22 @@ $('environment-image').onchange=async()=>{
   try{await importImage(file,id);envStatus(environment(id).label+' · Verified and stored locally');}
   catch(e){envStatus('Import failed: '+e.message);}
   finally{importing=false;controls(!!vm);}
+};
+$('desktop-import').onclick=()=>$('desktop-bundle-file').click();
+$('desktop-bundle-file').onchange=async()=>{
+  const file=$('desktop-bundle-file').files[0];$('desktop-bundle-file').value='';
+  if(!file||vm||starting||importing)return;
+  importing=true;controls(false);$('desktop-import-status').textContent='Checking local bundle…';
+  try{
+    const bundle=await readDesktopBundle(file);
+    localDesktopBundle=bundle;desktopEnabled=true;
+    $('environment').querySelector('[value=desktop]').hidden=false;
+    $('desktop-launch-controls').hidden=false;
+    $('environment').value='desktop';
+    $('desktop-description').textContent='Launch Desktop to install the selected local bundle. All applications and files stay on this device.';
+    $('desktop-import-status').textContent='Bundle selected. '+bundle.files.length+' packages will be integrity-checked when you launch. Click Launch Desktop.';
+  }catch(e){$('desktop-import-status').textContent='Bundle rejected: '+e.message;}
+  finally{importing=false;controls(!!vm);void refreshEnvironment();}
 };
 $('boot').onclick=async()=>{
   if(vm||starting||importing)return;
@@ -98,9 +117,10 @@ $('boot').onclick=async()=>{
     machine.write('export HOME=/data/workspace; cd "$HOME"\n');
     if(id==='desktop'){
       $('display-status').textContent='Preparing desktop…';
-      await provisionDesktop(machine,message=>{status(message);$('display-status').textContent=message;});
-      await desktop.start(machine);
+      await provisionDesktop(machine,message=>{status(message);$('display-status').textContent=message;},'/desktop-bundle.json',localDesktopBundle);
+      localDesktopBundle=null;
       try{localStorage.setItem(DESKTOP_READY,'true');}catch{}
+      await desktop.start(machine);
       $('desktop').scrollIntoView({block:'start'});
     }
     status('Linux running locally');
