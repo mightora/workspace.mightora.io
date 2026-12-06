@@ -44,4 +44,10 @@ jobs:
           '
           sudo chown -R "$(id -u):$(id -g)" probe-bundle
           du -sh probe-bundle/packages
+      - name: Fetch pinned noVNC source for CI-only experiment
+        run: |
+          git clone --depth 1 --branch v1.6.0 https://github.com/novnc/noVNC.git /tmp/novnc-probe
+          git -C /tmp/novnc-probe rev-parse HEAD
+          mkdir -p dist/probe-novnc
+          cp -r /tmp/novnc-probe/core /tmp/novnc-probe/vendor dist/probe-novnc/
       - run: node scripts/desktop-vscode-spike.mjs
