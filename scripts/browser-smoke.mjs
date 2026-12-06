@@ -301,7 +301,12 @@ try {
   assert.equal((await exec('sh',['-c','printf "%s" "persistent-smoke" > /data/mightora-smoke.txt'])).exitCode,0);
   await stop();
   await page.reload({waitUntil:'load'});
-  await boot();
+  await page.locator('#my-workspaces [data-workspace=essential]').waitFor({state:'visible'});
+  assert.equal(await page.locator('#my-workspaces [data-workspace=essential]').textContent(),'Resume');
+  await page.locator('#my-workspaces [data-workspace=essential]').click();
+  await page.waitForFunction(()=>/Linux running locally|Boot failed:/.test(document.querySelector('#status').textContent),{},{timeout:120000});
+  assert.equal(await page.locator('#status').textContent(),'Linux running locally');
+  await page.locator('#advanced-workspaces > summary').click();
   assert.equal((await exec('cat',['/data/mightora-smoke.txt'])).stdout,'persistent-smoke');
   assert.equal((await exec('cat',['/data/workspace/scripts/notes.txt'])).stdout,'persistent Linux file');
   await stop();

@@ -2,6 +2,9 @@
 
 ## Latest session
 
+### Simplified launch release repair — 2026-12-06
+PR #8 merged into main `ff70003adb48e126e9357050a9a4ae71a0284f29`; CI 47650002881 and 47649998227 passed build/unit/audit and actual initial card boot, file editing and persistence writes but failed after page reload because the old fixture clicked the collapsed advanced Start Linux button. Main CI 47651605370 and Pages 47651605271 failed; last verified live release remains 252dd74c5cf72d793432d0041041dcdeb3986054. Fix the fixture to exercise the actual My workspaces Resume button on reload and explicitly reopen advanced settings for subsequent environment tests. No integrity or runtime gates disabled. Next: verify corrected Pages workflow, then prepare licence/source inventory and distribution acceptance. Public binary distribution is still blocked.
+
 ### Simplified launch — 2026-12-06
 Starting main `252dd74c5cf72d793432d0041041dcdeb3986054`, PR #7 merged. [Pages 47647525437](https://github.com/mightora/workspace.mightora.io/actions/runs/47647525437) all five jobs succeeded including production; [image matrix 47646624057](https://github.com/mightora/workspace.mightora.io/actions/runs/47646624057) all four jobs succeeded. UX branch adds graphical workspace cards, lightweight Quick Start, guided trusted local import, recent available workspace resume, hidden inactive terminal/file/display panels and advanced controls, and automatic IDE launch on developer card starts. Existing disk names, runtime, service-worker validation and legacy imports preserved; public downloads not enabled. Latest design guidance reviewed. Tests added, CI pending. Next: inspect branch CI and deploy; then resolve image source/licence compliance and browser download path. Explicit offline saving retained; automated caching and machine backup not implemented.
 
