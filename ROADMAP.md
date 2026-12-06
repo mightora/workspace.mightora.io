@@ -1,4 +1,7 @@
 # Mightora Workspace roadmap
+
+Execution order: resolve prerequisites first; use AGENTS.md, docs/STATUS.md and docs/ACCEPTANCE.md as the execution contract. Status is evidence-based, not inferred from a build. Phase 4A is high priority after runtime, filesystem and required desktop/bridge prerequisites. Work on independent slices while blocked.
+
 - Phase 0: static deployment, shared brand, GitHub Pages migration and scoped Cloudflare headers.
 - Phase 1: browser boot, terminal lifecycle, persistent disk, offline PWA acceptance tests.
 - Phase 2: developer IDE: Monaco, xterm.js, multiple local projects, project JSON backup, one-way Linux staging, HTML preview and local utilities implemented pending browser verification; live guest file mounting and Git remain planned.
@@ -8,6 +11,17 @@
 - Phase 6: PostgreSQL, web preview, snapshots, opt-in networking.
 - Phase 7: community templates, embedded labs, extension system.
 
+## Execution backlog and gates
+- [ ] P0: verify GitHub Pages production cutover and browser isolation; preserve rollback.
+- [ ] P0: real browser boot/terminal, project staging and persistence; Playwright smoke tests and runtime API fixes.
+- [ ] P0: lockfile, licence/source compliance, CodeQL/dependency scanning, genuine quality badges and build provenance.
+- [ ] P0: offline cold boot, cache versioning, quota/range support and disconnected network test.
+- [ ] P1: multiple-project reliability and bidirectional guest filesystem with conflicts, safe backups and restore.
+- [ ] P1: real Python and Node.js runtimes; offline examples and tests; TypeScript, local Git, SQLite.
+- [ ] P1: environment catalogue, pinned downloadable image manifests, integrity/size checks and optional caching.
+- [ ] P2: C/C++, .NET compatibility spike, multi-file preview, debugger and local guest bridge.
+- [ ] P2: Debian/Xfce and full IDE Phase 4A, then specialist Power Platform tools and remaining phases.
+- [ ] P3: advanced workspaces, PostgreSQL, snapshots, embedded labs, extension ecosystem, optional networking only after explicit review.
 
 ## Phase 4A — Full VS Code-class workspace (planned, high priority)
 

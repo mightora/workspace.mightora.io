@@ -1,0 +1,13 @@
+# Architecture and constraints
+
+Target: public GitHub repository -> GitHub Actions build -> GitHub Pages static assets -> Cloudflare Free scoped headers -> browser. No server-side guest execution. Existing Cloudflare Pages is temporary migration fallback; see DEPLOYMENT.
+
+Browser UI: shared Mightora components, Monaco editor with textarea fallback, xterm.js, project manager, utilities and sandbox preview. Runtime: pinned Unkernel WebAssembly, experimental worker mode, ARM64 guest, OPFS disk, CPU isolation. Editor files currently localStorage (versioned project library), copied into /tmp/mightora-ID on demand. This is not live synchronization; guest edits/deletions are not reconciled. Separate project export from guest disk backup. Service worker caches build asset list on explicit request; current offline lifecycle/range behavior requires improvement and testing.
+
+Target module boundaries: runtime lifecycle adapter; persistent workspace storage with schema migration and conflict policy; bidirectional guest file bridge; editor/terminal adapters; versioned environment manifests (hash, size, architecture, packages, licence, minimum browser/resource requirements); optional cached environment downloader; local-only HTTP/WebSocket bridge where feasible; UI and test harness. Prefer actual guest execution where supported; any browser-native Python/JS runtime must be explicitly labeled distinct from Linux Python/Node. Do not call browser JavaScript execution Node.js.
+
+Image distribution: measure GitHub Pages published site/asset limits, transfer sizes and browser quota. Investigate versioned chunked images, integrity checks, byte ranges, resumable downloads and offline OPFS storage. Keep default app small; no paid R2 or external proxy by default. Check current limits and terms before selecting distribution. Never enable general guest networking just to install dependencies; prepackage at build time with provenance and licence review.
+
+Full IDE: feasibility spike for Code - OSS/VSCodium ARM64 in Debian/Xfce vs code-server with entirely local guest HTTP/WebSocket transport. Verify actual graphics/JSPI/memory/browser support and extension terms before packaging. Keep lightweight mode as fallback.
+
+Trust boundaries: browser application, sandboxed preview/imported content, Linux guest, optional external package sources. Guest network off; isolate previews; explicit permissions; no secret transmission. Avoid same-origin execution of imported code, arbitrary host command exposure, untrusted paths or blind sync. Enforce integrity and storage migration/backup before replacing environments. 

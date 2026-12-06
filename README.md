@@ -9,3 +9,6 @@ Enable Pages under Settings → Pages → GitHub Actions. Configure workspace.mi
 
 ## Limitations
 Monaco with plain-text fallback, xterm.js terminal, multiple local projects, one-way Linux staging, JSON project backup, sandboxed HTML preview and offline JSON/base64/URL tools. Python, Node, C# and connector templates are source-only; their runtimes are not bundled. Debian/Xfce and live filesystem synchronization are planned. Browser acceptance tests remain outstanding. Browser storage can be evicted. Offline boot and persistence require acceptance testing. Upstream SDK MIT, kernel GPL-2.0-only: https://github.com/pithings/unkernel. Review corresponding-source obligations before public release.
+
+## Agentic development
+Start with [AGENTS.md](AGENTS.md). The [roadmap](ROADMAP.md) defines scope; [status](docs/STATUS.md) records evidence and next work; [architecture](docs/ARCHITECTURE.md), [acceptance](docs/ACCEPTANCE.md), [deployment](docs/DEPLOYMENT.md), [decisions](docs/DECISIONS.md) and [shared standards](docs/SHARED-STANDARDS.md) define constraints. Reusable continuation prompt: [HANDOFF.md](HANDOFF.md). Do not infer completed runtime features from successful CI.
