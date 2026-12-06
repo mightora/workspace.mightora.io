@@ -12,4 +12,6 @@
 
 - ADR-009 (2026-12-06): Owner requested a general-purpose Linux workspace. Prioritise the real Linux terminal, persistent guest files and standard Linux desktop/apps. Use /data/workspace as shell starting directory and canonical direct file panel. Retain original browser project storage and optional editor for access/backup rather than destructive migration. Specialist Power Platform labs removed from core roadmap. Explicit reopen/refresh and stale-content checks instead of background sync; binary operations and advanced filesystem commands remain terminal-based. No new networking, runtime packages or infrastructure.
 
+- ADR-010 (2026-12-06): Multiple persistent Linux environments and full graphical desktop/native VS Code-class IDE are owner requirements. Preserve original kwdata disk; use named disks per distro and locally imported pinned upstream images until redistribution obligations are resolved. Separate cached images from app cache. Native VSCodium preferred over Monaco; test guest-only desktop transport. Proposed development profiles are implementation decisions, not yet shipped. No new guest networking or public guest ports.
+
 New ADRs: date, context, choice, alternatives, consequences, tests and rollback. Do not record guesses as user decisions.
