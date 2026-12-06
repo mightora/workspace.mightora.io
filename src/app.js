@@ -1,12 +1,22 @@
 import {initWorkspace} from './linux-files.js';
-import {environment,imageAvailable,importImage,bootOptions} from './environments.js';
+import {environment,imageAvailable,importImage,bootOptions,ensureImage} from './environments.js';
 import {createDisplay} from './display.js';
+import {createDesktop,provisionDesktop} from './desktop.js';
 
 const $=id=>document.getElementById(id);
 let vm,starting=false,stopping=false,importing=false,prompt,term,fit,terminalData,activeEnvironment=null;
 const status=t=>$('status').textContent=t;
 const envStatus=t=>$('environment-status').textContent=t;
 const display=createDisplay($('linux-display'),$('display-status'),$('display-fullscreen'));
+let desktopEnabled=false;
+const desktop=createDesktop($('xfce-display'),message=>{$('display-status').textContent=message;controls(!!vm);});
+async function checkDesktopRelease(){
+  try{const res=await fetch('/desktop-bundle.json',{cache:'no-store'});const m=res.ok?await res.json():null;desktopEnabled=m?.schema===1&&m?.profile==='debian-desktop'&&Array.isArray(m.packages)&&m.packages.length>0;}catch{}
+  $('environment').querySelector('[value=desktop]').hidden=!desktopEnabled;
+  $('desktop-launch-controls').hidden=!desktopEnabled;
+  if(desktopEnabled)$('desktop-description').textContent='Launch Desktop to automatically prepare Xfce and VSCodium. Your desktop, files and applications remain on this device.';
+  controls(!!vm);
+}
 const output=t=>{const el=$('output');el.textContent=(el.textContent+t).slice(-150000);el.scrollTop=el.scrollHeight;};
 let lastLinuxState='stopped';
 function controls(running){
@@ -15,6 +25,15 @@ function controls(running){
   $('input').disabled=!running||starting||stopping;
   $('send').disabled=!running||starting||stopping;
   $('environment').disabled=running||starting||importing;
+  $('launch-desktop').disabled=!desktopEnabled||running||starting||importing;
+  $('desktop-stop').disabled=!running||starting||stopping||activeEnvironment!=='desktop';
+  $('desktop-fullscreen').hidden=activeEnvironment!=='desktop';
+  $('launch-ide').hidden=activeEnvironment!=='desktop';
+  $('desktop-fullscreen').disabled=!desktop.connected||!$('xfce-display').requestFullscreen;
+  $('launch-ide').disabled=!desktop.connected||starting||stopping;
+  $('linux-display').hidden=activeEnvironment==='desktop';
+  $('display-fullscreen').hidden=activeEnvironment==='desktop';
+  $('boot').textContent=$('environment').value==='desktop'?'Launch Desktop':'Start Linux';
   $('import-environment').disabled=running||starting||importing||$('environment').value==='essential';
   const state=running&&!starting&&!stopping?'running':'stopped';
   if(state!==lastLinuxState){lastLinuxState=state;window.dispatchEvent(new CustomEvent('linux-state',{detail:state}));}
@@ -24,7 +43,7 @@ async function refreshEnvironment(){
   try{
     const env=environment(id);const available=await imageAvailable(id);
     if($('environment').value!==id||importing)return;
-    envStatus(env.label+(available?' · Ready to start':' · Import the pinned '+id+'.erofs image')+' · '+env.memoryMiB+' MiB guest memory · Separate persistent disk');
+    envStatus(env.label+(available?' · Ready to start':' · Downloads automatically on first launch')+' · '+env.memoryMiB+' MiB guest memory · Separate persistent disk');
   }catch(e){envStatus(e.message);}
 }
 $('environment').onchange=()=>{controls(!!vm);void refreshEnvironment();};
@@ -46,6 +65,9 @@ $('boot').onclick=async()=>{
     status('Checking WebAssembly support…');
     const runtime=await import('/runtime/web.mjs');
     const support=await runtime.checkSupport();if(!support.ok)throw Error(support.problems.join('; '));
+    if(id==='desktop'&&!desktopEnabled)throw Error('Desktop package source unavailable in this release');
+    await ensureImage(id,message=>{status(message);envStatus(message);});
+    if(id!=='essential'){await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller)throw Error('Linux image service is starting. Reload and launch again.');}
     const options=await bootOptions(id);
     status('Booting local Linux…');
     const machine=await runtime.createKernel({...options,worker:true,cpus:crossOriginIsolated?2:1,onDisplay:display.onDisplay});
@@ -57,16 +79,22 @@ $('boot').onclick=async()=>{
       terminalData=term.onData(data=>{if(vm===machine&&!starting&&!stopping)machine.write(data);});
     }
     machine.exited.then(result=>{
-      if(vm===machine){vm=null;activeEnvironment=null;stopping=false;terminalData?.dispose();display.detach();controls(false);status('Linux exited: '+result.reason);}
+      if(vm===machine){vm=null;activeEnvironment=null;stopping=false;terminalData?.dispose();desktop.detach();display.detach();controls(false);status('Linux exited: '+result.reason);}
     });
     status('Waiting for Linux shell…');
     const ready=await machine.exec('true',[]);if(ready.exitCode!==0)throw Error('Guest shell readiness check failed: '+ready.exitCode);
     await initWorkspace(machine,id!=='essential');
     if(vm!==machine)throw Error('Linux exited before readiness');
     machine.write('export HOME=/data/workspace; cd "$HOME"\n');
+    if(id==='desktop'){
+      $('display-status').textContent='Preparing desktop…';
+      await provisionDesktop(machine,message=>{status(message);$('display-status').textContent=message;});
+      await desktop.start(machine);
+      $('desktop').scrollIntoView({block:'start'});
+    }
     status('Linux running locally');
   }catch(e){
-    const failed=vm;vm=null;activeEnvironment=null;terminalData?.dispose();display.detach();
+    const failed=vm;vm=null;activeEnvironment=null;terminalData?.dispose();desktop.detach();display.detach();
     if(failed){try{await failed.stop();}catch(cleanup){console.warn('Linux cleanup failed',cleanup);}}
     status('Boot failed: '+e.message);
   }finally{starting=false;controls(!!vm);}
@@ -84,6 +112,10 @@ function initTerminal(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initTerminal,{once:true});else initTerminal();
 $('command').onsubmit=e=>{e.preventDefault();if(vm&&!starting&&!stopping){vm.write($('input').value+'\n');$('input').value='';}};
+$('launch-desktop').onclick=()=>{if(!desktopEnabled||vm||starting||importing)return;$('environment').value='desktop';controls(false);$('boot').click();};
+$('desktop-stop').onclick=()=>$('stop').click();
+$('launch-ide').onclick=async()=>{try{await desktop.launchIDE();}catch(e){$('display-status').textContent=e.message;}};
+$('desktop-fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('xfce-display').requestFullscreen();}catch(e){$('display-status').textContent=e.message;}};
 $('stop').onclick=async()=>{
   if(!vm||starting||stopping)return;
   const machine=vm,id=activeEnvironment;stopping=true;controls(true);status('Shutting down…');
@@ -102,4 +134,4 @@ $('offline').onclick=async()=>{try{status('Downloading offline assets…');const
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt=e;$('install').hidden=false;});
 $('install').onclick=async()=>{if(prompt){await prompt.prompt();prompt=null;$('install').hidden=true;}};
 $('network').onclick=()=>{$('origins').textContent=[...new Set(performance.getEntriesByType('resource').map(e=>new URL(e.name).origin))].join('\n');};
-controls(false);void refreshEnvironment();
+controls(false);void refreshEnvironment();void checkDesktopRelease();
