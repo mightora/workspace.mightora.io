@@ -100,8 +100,15 @@ export function createDesktop(target,report){
 }
 // Automatically provision only when a reviewed package manifest is available.
 // No proxy; package URLs are restricted to the release's explicit allowlist.
-export async function provisionDesktop(vm,report,manifestUrl='/desktop-bundle.json'){
+export async function provisionDesktop(vm,report,manifestUrl='/desktop-bundle.json',localBundle=null){
   if(await desktopInstalled(vm))return;
+  if(localBundle){
+    const tree=await verifyBundle(localBundle.manifest,localBundle.files,(done,total)=>report('Verifying local desktop packages '+done+'/'+total+'…'));
+    report('Installing Xfce and VSCodium inside Linux…');
+    await installDesktopPackages(vm,tree);
+    if(!await desktopInstalled(vm))throw Error('Desktop installation incomplete');
+    return;
+  }
   const response=await fetch(manifestUrl,{cache:'no-store'});
   if(!response.ok)throw Error('Automatic desktop package source is not available in this release.');
   const manifest=await response.json();
