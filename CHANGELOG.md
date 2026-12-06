@@ -1,5 +1,8 @@
 # Changelog
-## Unreleased — browser acceptance branch
+## Unreleased — offline reliability
+- Generate a versioned SHA-256 asset manifest and build commit marker; verify every downloaded asset before switching the active offline cache. Keep the last complete snapshot on failed refresh.
+- Add offline preparation progress and a Chromium persistent-profile cold restart test, including interrupted-download recovery.
+## Previous unreleased — browser acceptance
 - Require successful guest shell execution before reporting Linux ready; prevent commands and duplicate shutdown requests during lifecycle transitions.
 - Serve single byte-range responses from complete cached assets when disconnected, with exact 206/416 headers and unit tests. Cache versioning and atomic updates remain outstanding.
 - Add Playwright Chromium smoke tests for real guest execution, editor, terminal, project staging, OPFS persistence, offline range requests, offline restart and external request detection; pin the CI browser runner to Ubuntu 24.04. Browser acceptance is not complete until the run passes.
