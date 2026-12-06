@@ -15,7 +15,7 @@ jobs:
       - run: npm run build
       - run: npm audit --omit=dev --audit-level=high
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
