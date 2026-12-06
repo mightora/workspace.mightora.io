@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm install --package-lock-only --ignore-scripts
+      - run: npm install --package-lock-only --ignore-scripts --save-dev --save-exact playwright@1.56.1
       - name: Record generated lockfile
         run: node -e "const fs=require('node:fs');const lock=JSON.parse(fs.readFileSync('package-lock.json','utf8'));console.log('LOCKFILE_JSON='+JSON.stringify(lock))"
       - run: npm ci --ignore-scripts
