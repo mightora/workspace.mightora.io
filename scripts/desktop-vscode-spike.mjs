@@ -82,8 +82,8 @@ try{
     window.packageMount=await window.machine.mount('/mnt/desktop-bundle',tree,{readOnly:true});
   },packages);
   console.log('Package bundle mounted in Debian');
-  const install=await run('apt-get',['-y','--no-download','--no-install-recommends','install',...packages.map(n=>'/mnt/desktop-bundle/'+n)],{user:'root',env:{DEBIAN_FRONTEND:'noninteractive'}});
-  console.log('APT output:',install.stdout.slice(-5000),install.stderr.slice(-5000));
+  const install=await run('apt-get',['-y','-o','Dir::Etc::sourcelist=/dev/null','-o','Dir::Etc::sourceparts=-','--no-install-recommends','install',...packages.map(n=>'/mnt/desktop-bundle/'+n)],{user:'root',env:{DEBIAN_FRONTEND:'noninteractive'}});
+  console.log('APT output:',install.stdout.slice(-12000),install.stderr.slice(-12000));
   assert.equal(install.exitCode,0,'offline desktop package installation');
   const version=await run('codium',['--version']);console.log('Native IDE version:',version.stdout,version.stderr);
   assert.equal(version.exitCode,0,'native IDE command must work');
