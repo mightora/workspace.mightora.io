@@ -17,7 +17,7 @@ During development use the `roadmap/desktop-profile` branch until these changes 
 ## Import once, launch thereafter
 
 1. Open the desktop-enabled build of Workspace.
-2. Under Linux environments, expand **Advanced: set up a desktop from a locally built bundle**.
+2. Under Linux environments, expand **Set up Linux desktop (first time)**.
 3. Choose the `.mwdeb` file you just created.
 4. Click **Launch Desktop**. The pinned Debian base image is downloaded and verified if not already cached. Package sizes and hashes are checked before installing inside the isolated Linux guest.
 5. Open VSCodium using the button above the graphical display. Shut down using Workspace controls.
