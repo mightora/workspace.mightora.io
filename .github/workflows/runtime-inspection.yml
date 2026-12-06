@@ -17,7 +17,9 @@ jobs:
       - name: Inspect SDK declarations and image provenance
         run: |
           find node_modules/unkernel -name '*.d.mts' | head -50
-          grep -nE -A 8 -B 2 'DataDiskSpec|DataDiskOptions|openDataDisk|interface Evdev|type Evdev|moveTo\(|readFrame\(|frame\(|domCodeToLinux|type Display' node_modules/unkernel/dist/*.d.mts | head -240 || true
+          grep -rnE -A 18 '^(interface|type|export interface|export type|declare interface) (DataDiskSpec|DataDiskNameOptions|Evdev|DisplayFrame|DisplayMode|DisplayOption|DistroSource|OpenDataDiskOptions)' node_modules/unkernel/dist --include='*.d.mts' | cut -c1-300 | head -180 || true
+          grep -rnE -A 5 '^[[:space:]]*(moveTo|button|key|wheel|readFrame|frame)\(' node_modules/unkernel/dist --include='*.d.mts' | cut -c1-240 | head -80 || true
+          grep -nE 'DEFAULT_DATA|kwdata-v1|kind === "data"' node_modules/unkernel/dist/_chunks/*.mjs | cut -c1-220 | head -30 || true
           node --input-type=module <<'JS'
           import {fetchDistro} from 'unkernel/node';
           import {createHash} from 'node:crypto';
