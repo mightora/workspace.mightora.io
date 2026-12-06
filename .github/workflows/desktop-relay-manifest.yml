@@ -47,9 +47,9 @@ jobs:
               return re.sub(r'_(\d+):', '_', unquote(name))
           paths={}
           for line in pathlib.Path('probe-bundle/package-uris.txt').read_text().splitlines():
-              m=re.match(r"^'([^']+)' (\S+) (\d+) (\S+)$",line)
+              m=re.match(r"^'([^']+)'\s+(\S+)\s+(\d+)(?:\s+.*)?$",line)
               if not m: continue
-              url,name,size,checksum=m.groups()
+              url,name,size=m.groups()
               if urlsplit(url).hostname not in ('deb.debian.org','security.debian.org'): raise RuntimeError(url)
               for alias in (name,urlsplit(url).path.rsplit('/',1)[-1]):
                   paths[normalized(alias)]=(url.replace('http://','https://',1),int(size))
