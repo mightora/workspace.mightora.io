@@ -63,6 +63,6 @@ Release gates: actual browser execution, offline restart, storage recovery, secu
 - [ ] Single-file .mwimage import, pinned local identity, independent digest-keyed disk and native launch implemented on branch; validate actual tools and cold offline reopen. Retain all existing profiles and data.
 
 ## Simplified user experience — owner priority 2026-12-06
-- [ ] P0: visual workspace picker, Quick Start, guided local file setup, My workspaces resume, collapsed advanced settings. Implemented in UX branch; CI pending.
+- [x] P0: visual workspace picker, Quick Start, guided local file setup, My workspaces resume, collapsed advanced settings. Live at `67300103c9ed2ecfebaf9ef5f181a201746a3b9a`; CI 47656713094 and Pages 47656713095 passed. Guided import and developer auto-IDE require targeted new UI acceptance; existing four-profile runtime acceptance remains valid.
 - [ ] P0: licence-compliant prebuilt distribution and verified browser acquisition. GitHub Releases is a candidate, not yet approved; no proxy or unreviewed binaries.
 - [ ] P1: automatic offline preparation with clear storage consent, fullscreen desktop, accessibility/mobile compatibility and recovery, backup/restore; multiple named instances follow. Keep existing disks.
