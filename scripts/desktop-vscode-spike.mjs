@@ -17,7 +17,7 @@ await cp('probe-bundle/packages','dist/probe-packages',{recursive:true});
 const packages=(await readdir('probe-bundle/packages')).filter(p=>p.endsWith('.deb')).sort();
 assert.ok(packages.length>10,'Desktop package bundle missing');
 console.log('Offline ARM64 package count:',packages.length);
-await writeFile('dist/probe.html','<!doctype html><title>Local Debian experiment</title>');
+await writeFile('dist/probe.html','<!doctype html><title>Local Debian experiment</title><div id="desktop" style="width:1024px;height:768px"></div>');
 const root=resolve('dist');
 const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.wasm':'application/wasm','.json':'application/json'};
 let ranges=0;
@@ -49,7 +49,7 @@ const profile=await mkdtemp(resolve(tmpdir(),'mightora-debian-probe-'));
 let context;
 const external=[];
 try{
-  context=await chromium.launchPersistentContext(profile,{headless:true});
+  context=await chromium.launchPersistentContext(profile,{headless:true,viewport:{width:1100,height:850}});
   context.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin+'/'))external.push(r.url());});
   const page=await context.newPage();
   page.on('console',m=>console.log('Browser:',m.text()));
@@ -117,21 +117,73 @@ try{
   await page.evaluate(async env=>{
     await window.launch('x11vnc',['-localhost','-rfbport','5900','-nopw','-forever','-shared','-display',':1'],{env});
   },env);
-  // Prove the actual guest RFB endpoint is accessible ONLY over vm.connect.
-  const rfb=await page.evaluate(async()=>{
-    let sock,last;for(let i=0;i<60;i++){try{sock=await window.machine.connect(5900);break;}catch(e){last=e;await new Promise(r=>setTimeout(r,500));}}if(!sock)throw last;
-    const reader=sock.readable.getReader();
-    const {value}=await reader.read();
-    await reader.cancel();sock.close?.();
-    return new TextDecoder().decode(value);
+  // noVNC attaches directly to the guest-only byte stream, not a WebSocket.
+  await page.evaluate(async()=>{
+    const {default:RFB}=await import('/probe-novnc/core/rfb.js');
+    let sock,last;
+    for(let i=0;i<60;i++){try{sock=await window.machine.connect(5900);break;}catch(e){last=e;await new Promise(r=>setTimeout(r,500));}}
+    if(!sock)throw last;
+    const reader=sock.readable.getReader(),writer=sock.writable.getWriter();
+    let queued=0,closed=false,chain=Promise.resolve();
+    const channel={
+      readyState:'connecting',binaryType:'arraybuffer',protocol:'',
+      onmessage:null,onopen:null,onclose:null,onerror:null,
+      send(data){
+        if(closed)return;
+        const bytes=new Uint8Array(data).slice();
+        queued+=bytes.length;
+        if(queued>4*1024*1024){channel.close();return;}
+        chain=chain.then(()=>writer.write(bytes)).then(()=>{queued-=bytes.length;}).catch(e=>{channel.onerror?.(e);channel.close();});
+      },
+      close(){if(closed)return;closed=true;channel.readyState='closed';reader.cancel().catch(()=>{});writer.abort().catch(()=>{});sock.close?.();channel.onclose?.({code:1000,reason:'Local stream closed',wasClean:true});}
+    };
+    window.rfb=new RFB(document.querySelector('#desktop'),channel,{shared:true});
+    window.rfb.scaleViewport=true;window.rfb.resizeSession=false;
+    window.desktopConnected=false;
+    window.rfb.addEventListener('connect',()=>{window.desktopConnected=true;});
+    window.rfb.addEventListener('disconnect',e=>{console.log('RFB disconnect',JSON.stringify(e.detail));window.desktopConnected=false;});
+    setTimeout(async()=>{
+      if(closed)return;
+      channel.readyState='open';channel.onopen?.();
+      try{while(!closed){const {done,value}=await reader.read();if(done)break;channel.onmessage?.({data:value.slice().buffer});}}
+      catch(e){channel.onerror?.(e);}
+      finally{channel.close();}
+    },0);
   });
-  assert.match(rfb,/^RFB 003\./);
-  console.log('PASS real Xfce session and guest-local RFB protocol:',rfb.trim());
+  await page.waitForFunction(()=>window.desktopConnected,{},{timeout:60000});
+  const canvas=page.locator('#desktop canvas');
+  await canvas.waitFor({state:'visible'});
+  await page.waitForFunction(()=>{
+    const c=document.querySelector('#desktop canvas');
+    if(!c||c.width!==1024||c.height!==768)return false;
+    const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+    const colors=new Set();for(let i=0;i<d.length;i+=128){colors.add(d[i]+','+d[i+1]+','+d[i+2]);if(colors.size>20)return true;}
+    return false;
+  },{},{timeout:60000});
+  console.log('PASS Xfce desktop pixels rendered by noVNC through guest-only byte stream');
   await page.evaluate(async env=>{
     await window.launch('codium',['--disable-gpu','--skip-welcome','--skip-release-notes','/data/workspace'],{env});
   },env);
   const ide=await waitFor('xwininfo',['-root','-tree'],{env},/VSCodium|Visual Studio Code|Code - OSS/i,60);
-  console.log('Native IDE windows:',ide.slice(-4000));
+  console.log('Native IDE window:',ide.split('\n').filter(l=>/VSCodium|Visual Studio Code|Code - OSS/i.test(l)).join('\n'));
+  await page.evaluate(async env=>{
+    await window.launch('xterm',['-geometry','80x24+80+80','-title','Mightora input acceptance','-e','sh'],{env});
+  },env);
+  const xid=(await waitFor('xdotool',['search','--onlyvisible','--name','Mightora input acceptance'],{env},/\d+/)).trim().split('\n')[0];
+  const activate=await run('xdotool',['windowactivate','--sync',xid],{env});assert.equal(activate.exitCode,0,activate.stderr);
+  await canvas.click({position:{x:200,y:180}});
+  await page.keyboard.type('echo rfb-input-ok > /data/workspace/rfb-proof.txt',{delay:25});
+  await page.keyboard.press('Enter');
+  const proof=await waitFor('cat',['/data/workspace/rfb-proof.txt'],{},/rfb-input-ok/,15);
+  assert.equal(proof.trim(),'rfb-input-ok');
+  console.log('PASS actual browser keyboard and pointer input reached native X terminal');
+  await page.evaluate(()=>window.rfb.disconnect());
+  await stop();
+  await page.reload();
+  assert.match((await boot()).stdout,/ID=debian/);
+  const persisted=await run('codium',['--version']);assert.equal(persisted.exitCode,0);assert.match(persisted.stdout,/1\.126\.04524/);
+  assert.equal((await run('cat',['/data/workspace/rfb-proof.txt'])).stdout.trim(),'rfb-input-ok');
+  console.log('PASS installed native IDE and desktop-generated file persist after Linux restart');
   assert.ok(ranges>0);
   assert.deepEqual(external,[],'No external browser HTTP requests observed');
   console.log('PASS native VSCodium graphical window in Debian Xfce and isolated guest-only desktop transport');
