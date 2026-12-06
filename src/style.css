@@ -6,3 +6,5 @@
 #linux-display{display:block;width:100%;height:auto;max-height:72vh;object-fit:contain;background:#111827;border-radius:var(--radius);touch-action:none}#linux-display:fullscreen{width:100vw;height:100vh;max-height:none;object-fit:contain;background:#111827}#environment{max-width:100%}
 
 #xfce-display{width:100%;aspect-ratio:4/3;background:#111827;overflow:hidden;border-radius:var(--radius)}#xfce-display:fullscreen{width:100vw;height:100vh;aspect-ratio:auto;background:#111827}#desktop-launch-controls{align-items:center}#desktop-description{max-width:70ch}
+
+#linux-display:not([data-live=true]){display:none}#display-fullscreen:disabled{display:none}
