@@ -5,6 +5,7 @@ import { stat, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve, sep, extname } from 'node:path';
 import { chromium } from 'playwright';
+import {fetchDistro} from 'unkernel/node';
 
 const root = resolve('dist');
 const types = { '.html':'text/html', '.js':'text/javascript', '.mjs':'text/javascript', '.css':'text/css', '.json':'application/json', '.wasm':'application/wasm', '.webmanifest':'application/manifest+json', '.svg':'image/svg+xml', '.png':'image/png', '.woff2':'font/woff2', '.ttf':'font/ttf' };
@@ -76,6 +77,7 @@ try {
     assert.equal(await page.locator('#boot').isEnabled(),true);
   };
   await boot();
+  assert.equal(await page.locator('#environment').isDisabled(),true);
   const uname=await exec('uname',['-s']);
   assert.equal(uname.exitCode,0); assert.equal(uname.stdout.trim(),'Linux');
   const script=await exec('sh',['-s'],{input:'printf "MIGHTORA_STDOUT\\n"; printf "MIGHTORA_STDERR\\n" >&2; exit 7\n'});
@@ -131,6 +133,40 @@ try {
   assert.equal((await exec('cat',['/data/workspace/scripts/notes.txt'])).stdout,'persistent Linux file');
   await stop();
   console.log('PASS interactive terminal, project staging, shutdown and OPFS persistence across reload');
+  if(process.argv.includes('--environments')){
+    await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+    await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+    for(const id of ['alpine','debian']){
+      const image=await fetchDistro(id);
+      await page.locator('#environment').selectOption(id);
+      await page.locator('#environment-image').setInputFiles(image);
+      await page.waitForFunction(()=>/Verified and stored locally|Import failed:/.test(document.querySelector('#environment-status').textContent),{},{timeout:120000});
+      assert.match(await page.locator('#environment-status').textContent(),/Verified and stored locally/);
+      await boot();
+      assert.equal(await page.evaluate(async()=>(await import('/app.js')).getActiveEnvironment()),id);
+      const os=await exec('cat',['/etc/os-release']);
+      assert.match(os.stdout,new RegExp('ID='+id));
+      assert.notEqual((await exec('cat',['/data/mightora-smoke.txt'])).exitCode,0,'Essential disk is isolated');
+      assert.equal((await exec('sh',['-c','printf "%s" "$1" > /data/workspace/environment.txt','sh',id])).exitCode,0);
+      assert.equal((await exec('cat',['/data/workspace/environment.txt'])).stdout,id);
+      assert.equal((await exec('test',['-e','/dev/fb0'])).exitCode,0,'real framebuffer device');
+      await stop();
+    }
+    for(const id of ['alpine','debian']){
+      await page.locator('#environment').selectOption(id);
+      await boot();
+      assert.equal((await exec('cat',['/data/workspace/environment.txt'])).stdout,id);
+      await stop();
+    }
+    await page.locator('#environment').selectOption('essential');
+    await boot();
+    assert.equal((await exec('cat',['/data/mightora-smoke.txt'])).stdout,'persistent-smoke');
+    assert.notEqual((await exec('cat',['/data/workspace/environment.txt'])).exitCode,0);
+    const graphic=await exec('sh',['-c','command -v glimmer || true']);
+    console.log('Bundled graphical app:',graphic.stdout);
+    await stop();
+    console.log('PASS verified image imports, actual Alpine and Debian boots, separate persistent disks and framebuffer devices');
+  }
   if(process.argv.includes('--offline')){
     await page.locator('#offline').click();
     await page.waitForFunction(()=>/Offline assets cached|Offline preparation failed/.test(document.querySelector('#status').textContent),{},{timeout:240000});
@@ -166,6 +202,15 @@ try {
     assert.equal((await exec('uname',['-s'])).stdout.trim(),'Linux');
     assert.equal((await exec('cat',['/data/workspace/scripts/notes.txt'])).stdout,'persistent Linux file');
     await stop();
+    if(process.argv.includes('--environments')){
+      for(const id of ['alpine','debian']){
+        await page.locator('#environment').selectOption(id);
+        await boot();
+        assert.equal((await exec('cat',['/data/workspace/environment.txt'])).stdout,id);
+        await stop();
+      }
+      console.log('PASS imported Alpine and Debian boot from local cache after cold disconnected restart');
+    }
     assert.equal(requestCount,beforeColdBoot,'no requests reached the local server during disconnected boot');
     console.log('PASS cached disconnected boot and disk persistence after full Chromium process restart');
   }
