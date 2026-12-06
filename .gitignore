@@ -4,3 +4,6 @@ dist/
 # User-owned desktop setup bundles must not enter public source or releases.
 *.mwdeb
 probe-bundle/
+
+# Personal local environment build outputs
+/local-images/

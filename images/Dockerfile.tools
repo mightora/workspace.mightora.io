@@ -1,0 +1,4 @@
+# Local build tooling only; never shipped in the browser.
+FROM debian:trixie-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl build-essential autoconf automake libtool pkg-config libzstd-dev liblz4-dev uuid-dev && rm -rf /var/lib/apt/lists/*
+RUN curl --fail --location --retry 3 https://git.kernel.org/pub/scm/linux/kernel/git/xiang/erofs-utils.git/snapshot/erofs-utils-1.9.4.tar.gz -o /tmp/erofs.tar.gz && echo '7d135aa2550326a5acf20f53c518aea5a8900015ce50700044e40f818c31dd80  /tmp/erofs.tar.gz' | sha256sum -c - && mkdir /tmp/erofs && tar -xzf /tmp/erofs.tar.gz -C /tmp/erofs --strip-components=1 && cd /tmp/erofs && autoreconf -fi && ./configure --with-libzstd --enable-lz4 && make -j2 && make install && ldconfig && rm -rf /tmp/erofs /tmp/erofs.tar.gz

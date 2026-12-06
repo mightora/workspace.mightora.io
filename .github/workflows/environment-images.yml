@@ -1,0 +1,33 @@
+name: Preconfigured Linux image build (private build outputs)
+on:
+  workflow_dispatch:
+  push:
+    branches: [roadmap/preconfigured-images]
+    paths:
+      - 'images/**'
+      - 'scripts/build-environment-image.mjs'
+      - 'scripts/image-browser-smoke.mjs'
+      - '.github/workflows/environment-images.yml'
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [debian-desktop, mightora-web, microsoft-development, infrastructure]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build genuine preconfigured EROFS (no binary publication)
+        run: node scripts/build-environment-image.mjs ${{ matrix.profile }} /tmp/mightora-images
+      - name: Retain provenance metadata only
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-provenance-${{ matrix.profile }}
+          path: /tmp/mightora-images/*.json
+          retention-days: 7
