@@ -34,6 +34,9 @@ try{
   assert.equal(await page.evaluate(()=>crossOriginIsolated),true);
   const live=await page.evaluate(async url=>(await (await fetch(url,{cache:'no-store'})).json()).commit,marker);
   assert.equal(live,commit);
+  assert.equal(await page.locator('#advanced-workspaces').getAttribute('open'),null);
+  await page.locator('[data-workspace=essential]').waitFor({state:'visible'});
+  await page.locator('#advanced-workspaces > summary').click();
   await page.locator('#local-desktop-setup > summary').waitFor({state:'visible'});
   assert.match(await page.locator('#local-desktop-setup > summary').textContent(),/Set up Linux desktop/);
   await page.locator('#local-desktop-setup > summary').click();
@@ -42,7 +45,7 @@ try{
   assert.deepEqual(packageManifest.packages,[],'No unreviewed public package binaries');
   assert.equal(await page.locator('#launch-desktop').isVisible(),false,'First-time launch requires a local bundle');
   console.log('PASS live local desktop setup UI and static-only package release gate');
-  await page.locator('#boot').click();
+  await page.locator('[data-workspace=essential]').click();
   await page.waitForFunction(()=>/Linux running locally|Boot failed:|Linux exited:/.test(document.querySelector('#status').textContent),{},{timeout:120000});
   assert.equal(await page.locator('#status').textContent(),'Linux running locally');
   const result=await page.evaluate(async()=> (await import('/app.js')).getMachine().exec('uname',['-s']));

@@ -62,11 +62,20 @@ try {
   assert.equal(support.ok,true,JSON.stringify(support));
   assert.equal(await page.locator('#legacy').getAttribute('open'),null,'legacy projects collapsed by default');
   assert.ok(await page.locator('#workspace').evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector('#legacy'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+  assert.equal(await page.locator('#advanced-workspaces').getAttribute('open'),null);
+  assert.equal(await page.locator('#workspace').isVisible(),false);
+  assert.equal(await page.locator('#desktop').isVisible(),false);
+  await page.locator('[data-workspace=image-mightora-web]').click();
+  assert.match(await page.locator('#setup-message').textContent(),/Public downloads are not available/);
+  await page.locator('#setup-cancel').click();
+  await page.locator('#advanced-workspaces > summary').click();
   await page.locator('#legacy > summary').click();
   await page.locator('#monaco-host').waitFor({state:'visible',timeout:60000});
-  await page.locator('#terminal .xterm').waitFor({state:'visible'});
+  await page.locator('#terminal .xterm').waitFor({state:'attached'});
+  let firstBoot=true;
   const boot=async()=>{
-    await page.locator('#boot').click();
+    if(firstBoot&&await page.locator('#environment').inputValue()==='essential')await page.locator('[data-workspace=essential]').click();else await page.locator('#boot').click();
+    firstBoot=false;
     await page.waitForFunction(()=>/Linux running locally|Boot failed:|Linux exited:/.test(document.querySelector('#status').textContent),{},{timeout:120000});
     assert.equal(await page.locator('#status').textContent(),'Linux running locally');
   };
@@ -99,7 +108,7 @@ try {
     const beforeColdBoot=requestCount;
     context=await chromium.launchPersistentContext(profile,{headless:true,offline:true});
     context.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin+'/'))external.push(r.url());});
-    page=await context.newPage();await page.goto(origin,{waitUntil:'load',timeout:60000});
+    page=await context.newPage();await page.goto(origin,{waitUntil:'load',timeout:60000});await page.locator('#advanced-workspaces > summary').click();
     for(const id of ['alpine','debian']){
       await page.locator('#environment').selectOption(id);await boot();
       assert.equal((await exec('cat',['/data/workspace/automatic-image.txt'])).stdout,id);await stop();
@@ -164,7 +173,7 @@ try {
     context=await chromium.launchPersistentContext(profile,{headless:true,offline:true});
     context.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin+'/'))external.push(r.url());});
     await context.setOffline(true);page=await context.newPage();
-    await page.goto(origin,{waitUntil:'load',timeout:60000});
+    await page.goto(origin,{waitUntil:'load',timeout:60000});await page.locator('#advanced-workspaces > summary').click();
     await page.locator('#environment').selectOption('image-'+id);
     await launch();
     assert.equal((await exec('cat',['/data/workspace/preconfigured-proof.txt'])).stdout,id);
@@ -218,7 +227,7 @@ try {
     context=await chromium.launchPersistentContext(profile,{headless:true,offline:true});
     context.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin+'/'))external.push(r.url());});
     await context.setOffline(true);page=await context.newPage();
-    await page.goto(origin,{waitUntil:'load',timeout:60000});
+    await page.goto(origin,{waitUntil:'load',timeout:60000});await page.locator('#advanced-workspaces > summary').click();
     await page.locator('#launch-desktop').waitFor({state:'visible',timeout:30000});
     await page.locator('#launch-desktop').click();
     await page.waitForFunction(()=>/Linux running locally|Boot failed:/.test(document.querySelector('#status').textContent),{},{timeout:180000});
@@ -380,7 +389,7 @@ try {
     context.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin+'/'))external.push(r.url());});
     await context.setOffline(true);
     page=await context.newPage();
-    await page.goto(origin,{waitUntil:'load',timeout:60000});
+    await page.goto(origin,{waitUntil:'load',timeout:60000});await page.locator('#advanced-workspaces > summary').click();
     const range=await page.evaluate(async()=>{const res=await fetch('/icon.svg',{headers:{Range:'bytes=0-7'}});return {status:res.status,header:res.headers.get('content-range'),bytes:Array.from(new Uint8Array(await res.arrayBuffer()))};});
     assert.equal(range.status,206);assert.match(range.header,/^bytes 0-7\//);assert.deepEqual(range.bytes,full);
     console.log('PASS cached offline byte range');

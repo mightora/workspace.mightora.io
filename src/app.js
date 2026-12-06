@@ -4,6 +4,7 @@ import {createDisplay} from './display.js';
 import {createDesktop,provisionDesktop} from './desktop.js';
 import {readDesktopBundle} from './desktop-bundle.js';
 import {importLocalImage} from './local-images.js';
+import {createWorkspaceHome} from './workspace-home.js';
 
 const $=id=>document.getElementById(id);
 let vm,starting=false,stopping=false,importing=false,prompt,term,fit,terminalData,activeEnvironment=null;
@@ -12,13 +13,14 @@ const envStatus=t=>$('environment-status').textContent=t;
 const display=createDisplay($('linux-display'),$('display-status'),$('display-fullscreen'));
 const DESKTOP_READY='mightora.desktop.provisioned.v1';
 let desktopEnabled=false,localDesktopBundle=null;
+let home,openIDEOnLaunch=false;
 const desktop=createDesktop($('xfce-display'),message=>{$('display-status').textContent=message;controls(!!vm);});
 async function checkDesktopRelease(){
   try{const res=await fetch('/desktop-bundle.json',{cache:'no-store'});const m=res.ok?await res.json():null;desktopEnabled=m?.schema===1&&m?.profile==='debian-desktop'&&Array.isArray(m.packages)&&m.packages.length>0;}catch{}
   if(!desktopEnabled){try{desktopEnabled=localStorage.getItem(DESKTOP_READY)==='true'&&await imageAvailable('desktop');}catch{}}
   if(localDesktopBundle)desktopEnabled=true;
   $('environment').querySelector('[value=desktop]').hidden=!desktopEnabled;
-  $('desktop-launch-controls').hidden=!desktopEnabled;
+  $('launch-desktop').hidden=!desktopEnabled;
   if(desktopEnabled)$('desktop-description').textContent='Launch Desktop to automatically prepare Xfce and VSCodium. Your desktop, files and applications remain on this device.';
   controls(!!vm);
 }
@@ -34,6 +36,14 @@ function controls(running){
   $('preconfigured-import').disabled=running||starting||importing;
   $('launch-desktop').disabled=!desktopEnabled||running||starting||importing;
   $('desktop-stop').disabled=!running||starting||stopping||!isGraphical(activeEnvironment);
+  $('desktop-launch-controls').hidden=!running||!isGraphical(activeEnvironment);
+  $('stop').hidden=!running;
+  const visible=running||starting;
+  $('workspace').hidden=!visible;
+  $('linux-files').hidden=!running;
+  $('desktop').hidden=!visible;
+  for(const [nav,section] of [['nav-desktop','desktop'],['nav-terminal','workspace'],['nav-files','linux-files']]) $(nav).hidden=$(section).hidden;
+  home?.setBusy(running||starting||stopping||importing);
   $('desktop-fullscreen').hidden=!isGraphical(activeEnvironment);
   $('launch-ide').hidden=!isGraphical(activeEnvironment);
   $('desktop-fullscreen').disabled=!desktop.connected||!$('xfce-display').requestFullscreen;
@@ -62,20 +72,21 @@ $('environment-image').onchange=async()=>{
   importing=true;controls(false);envStatus('Verifying and storing the image locally…');
   try{await importImage(file,id);envStatus(environment(id).label+' · Verified and stored locally');}
   catch(e){envStatus('Import failed: '+e.message);}
-  finally{importing=false;controls(!!vm);}
+  finally{importing=false;controls(!!vm);void home?.refresh();}
 };
 $('preconfigured-import').onclick=()=>$('preconfigured-file').click();
 $('preconfigured-file').onchange=async()=>{
   const file=$('preconfigured-file').files[0];$('preconfigured-file').value='';
   if(!file||vm||starting||importing)return;
   importing=true;controls(false);
-  const report=message=>$('preconfigured-status').textContent=message;
+  const report=message=>{$('preconfigured-status').textContent=message;home?.report(message);};
   try{
     const m=await importLocalImage(file,report);
     $('environment').value='image-'+m.profile;
     report('Image verified and stored. Choose Launch Desktop; no package installation is needed.');
+    home?.imported(m.profile);
   }catch(e){report('Import failed: '+e.message);}
-  finally{importing=false;controls(!!vm);void refreshEnvironment();}
+  finally{importing=false;controls(!!vm);void refreshEnvironment();void home?.refresh();}
 };
 $('desktop-import').onclick=()=>$('desktop-bundle-file').click();
 $('desktop-bundle-file').onchange=async()=>{
@@ -86,7 +97,7 @@ $('desktop-bundle-file').onchange=async()=>{
     const bundle=await readDesktopBundle(file);
     localDesktopBundle=bundle;desktopEnabled=true;
     $('environment').querySelector('[value=desktop]').hidden=false;
-    $('desktop-launch-controls').hidden=false;
+    $('launch-desktop').hidden=false;
     $('environment').value='desktop';
     $('desktop-description').textContent='Launch Desktop to install the selected local bundle. All applications and files stay on this device.';
     $('desktop-import-status').textContent='Bundle selected. '+bundle.files.length+' packages will be integrity-checked when you launch. Click Launch Desktop.';
@@ -96,6 +107,7 @@ $('desktop-bundle-file').onchange=async()=>{
 $('boot').onclick=async()=>{
   if(vm||starting||importing)return;
   const id=$('environment').value;
+  const autoIDE=openIDEOnLaunch;openIDEOnLaunch=false;
   starting=true;controls(false);
   try{
     status('Checking WebAssembly support…');
@@ -141,10 +153,15 @@ $('boot').onclick=async()=>{
       $('desktop').scrollIntoView({block:'start'});
     }
     status('Linux running locally');
+    home?.launched(id);
+    if(autoIDE&&isGraphical(id)&&id!=='image-debian-desktop'&&id!=='desktop'){
+      try{await desktop.launchIDE();}catch(e){$('display-status').textContent='Desktop ready. Open VSCodium manually: '+e.message;}
+    }
+    if(!isGraphical(id))$('workspace').scrollIntoView({block:'start'});
   }catch(e){
     const failed=vm;vm=null;activeEnvironment=null;terminalData?.dispose();desktop.detach();display.detach();
     if(failed){try{await failed.stop();}catch(cleanup){console.warn('Linux cleanup failed',cleanup);}}
-    status('Boot failed: '+e.message);
+    status('Boot failed: '+e.message);home?.report('Could not start the workspace. '+e.message);
   }finally{starting=false;controls(!!vm);}
 };
 export function getMachine(){if(!vm||starting||stopping)throw Error('Linux shell is not ready');return vm;}
@@ -155,7 +172,7 @@ function initTerminal(){
   if(typeof window.Terminal!=='function')return;
   term=new window.Terminal({convertEol:false,cursorBlink:true,theme:{background:'#111827',foreground:'#d1fae5'},scrollback:3000});
   term.open($('terminal'));
-  if(window.FitAddon){fit=new window.FitAddon.FitAddon();term.loadAddon(fit);const resize=()=>{fit.fit();if(vm)vm.resize(term.cols,term.rows);};new ResizeObserver(resize).observe($('terminal'));resize();}
+  if(window.FitAddon){fit=new window.FitAddon.FitAddon();term.loadAddon(fit);const resize=()=>{if(!$('terminal').getClientRects().length)return;fit.fit();if(vm)vm.resize(term.cols,term.rows);};new ResizeObserver(resize).observe($('terminal'));resize();}
   term.writeln('Start Linux to open the interactive terminal.');
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initTerminal,{once:true});else initTerminal();
@@ -182,4 +199,5 @@ $('offline').onclick=async()=>{try{status('Downloading offline assets…');const
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt=e;$('install').hidden=false;});
 $('install').onclick=async()=>{if(prompt){await prompt.prompt();prompt=null;$('install').hidden=true;}};
 $('network').onclick=()=>{$('origins').textContent=[...new Set(performance.getEntriesByType('resource').map(e=>new URL(e.name).origin))].join('\n');};
-controls(false);void refreshEnvironment();void checkDesktopRelease();
+home=createWorkspaceHome({available:imageAvailable,start:id=>{if(vm||starting||importing)return;$('environment').value=id;openIDEOnLaunch=true;controls(false);$('boot').click();},choose:()=>$('preconfigured-file').click()});
+controls(false);void refreshEnvironment();void checkDesktopRelease();void home.refresh();

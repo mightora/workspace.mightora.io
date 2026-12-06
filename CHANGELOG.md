@@ -1,4 +1,6 @@
 # Changelog
+## Unreleased — simplified workspace launch
+- Add a visual workspace picker, Quick Start, guided local setup, recent workspace resume and collapsed advanced settings. Existing Linux runtime and data identities preserved. Public desktop downloads remain gated; verification pending.
 ## Unreleased — preconfigured Linux image generation (development)
 - Add versioned Debian Desktop, Web, Microsoft and Infrastructure ARM64 EROFS build recipes, local generation and metadata-only CI. Single-file local EROFS import, separate persistent disks and native desktop launch implemented on development branch. Build and guest acceptance pending; no public images.
 ## Unreleased — static-only desktop provisioning
