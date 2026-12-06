@@ -1,4 +1,6 @@
 # Changelog
+## Unreleased — preconfigured Linux image generation (development)
+- Add versioned Debian Desktop, Web, Microsoft and Infrastructure ARM64 EROFS build recipes, local generation and metadata-only CI. Single-file local EROFS import, separate persistent disks and native desktop launch implemented on development branch. Build and guest acceptance pending; no public images.
 ## Unreleased — static-only desktop provisioning
 - Automatic pinned Alpine/Debian image acquisition verified against actual upstream and cold offline restart.
 - Add experimental one-file locally built desktop package data import; no binary distribution or new infrastructure. Local desktop acceptance pending.

@@ -107,6 +107,72 @@ try {
     assert.equal(external.length,downloads,'no further upstream requests after cold restart');
     assert.equal(requestCount,beforeColdBoot);
     console.log('PASS real automatic first-launch downloads of Alpine and Debian and cold offline restart without manual import');
+  }else if(process.argv.includes('--preconfigured-image')){
+    const config=JSON.parse(await readFile('images/profiles.json','utf8'));
+    const id=process.env.MIGHTORA_IMAGE_PROFILE,profileSpec=config.profiles[id];
+    assert.ok(profileSpec);
+    await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+    await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+    await page.locator('#preconfigured-setup > summary').click();
+    await page.locator('#preconfigured-file').setInputFiles(process.env.MIGHTORA_IMAGE_BUNDLE);
+    await page.waitForFunction(()=>/Image verified and stored|Import failed/.test(document.querySelector('#preconfigured-status').textContent),{},{timeout:180000});
+    assert.match(await page.locator('#preconfigured-status').textContent(),/^Image verified and stored/);
+    assert.equal(await page.locator('#environment').inputValue(),'image-'+id);
+    const launch=async()=>{
+      await page.locator('#boot').click();
+      await page.waitForFunction(()=>/Linux running locally|Boot failed:/.test(document.querySelector('#status').textContent),{},{timeout:240000});
+      assert.equal(await page.locator('#status').textContent(),'Linux running locally');
+      await page.locator('#xfce-display canvas').waitFor({state:'visible'});
+    };
+    await launch();
+    assert.equal((await exec('uname',['-m'])).stdout.trim(),'aarch64');
+    assert.match((await exec('cat',['/usr/share/mightora-image/recipe'])).stdout,new RegExp('^'+id+'-'));
+    for(const [command,...args] of profileSpec.checks){
+      const r=await exec(command,args);
+      assert.equal(r.exitCode,0,command+': '+r.stderr);
+      console.log(command+' '+(r.stdout||r.stderr).slice(0,250));
+    }
+    if(id==='mightora-web'){
+      assert.equal((await exec('/usr/bin/node',['-e','console.log(6*7)'])).stdout.trim(),'42');
+      assert.equal((await exec('python3',['-c','print(6*7)'])).stdout.trim(),'42');
+      assert.equal((await exec('sqlite3',[':memory:','select 6*7;'])).stdout.trim(),'42');
+    }
+    if(id==='microsoft-development'){
+      const r=await exec('sh',['-c','set -eu; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1; mkdir -p /tmp/mw-dotnet-empty /tmp/mw-dotnet; cd /tmp/mw-dotnet; /usr/bin/dotnet new console --no-restore; /usr/bin/dotnet restore --source /tmp/mw-dotnet-empty; /usr/bin/dotnet run --no-restore']);
+      assert.equal(r.exitCode,0,r.stderr);assert.match(r.stdout,/Hello, World!/);
+    }
+    if(id==='infrastructure'){
+      const r=await exec('ansible',['localhost','-i','localhost,','-c','local','-m','ping']);
+      assert.equal(r.exitCode,0,r.stderr);assert.match(r.stdout,/pong/);
+    }
+    await page.locator('#launch-ide').click();
+    let ide;
+    for(let i=0;i<90;i++){
+      ide=await exec('xwininfo',['-root','-tree'],{env:{DISPLAY:':1'}});
+      if(/VSCodium|Visual Studio Code|Code - OSS/i.test(ide.stdout))break;
+      await new Promise(r=>setTimeout(r,1000));
+    }
+    assert.match(ide.stdout,/VSCodium|Visual Studio Code|Code - OSS/i);
+    await exec('sh',['-c','printf "%s" "$1" > /data/workspace/preconfigured-proof.txt','sh',id]);
+    await stop();
+    await page.locator('#offline').click();
+    await page.waitForFunction(()=>/Offline assets cached|Offline preparation failed/.test(document.querySelector('#status').textContent),{},{timeout:240000});
+    assert.match(await page.locator('#status').textContent(),/^Offline assets cached/);
+    await context.close();
+    await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});
+    const beforeColdBoot=requestCount;
+    context=await chromium.launchPersistentContext(profile,{headless:true,offline:true});
+    context.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin+'/'))external.push(r.url());});
+    await context.setOffline(true);page=await context.newPage();
+    await page.goto(origin,{waitUntil:'load',timeout:60000});
+    await page.locator('#environment').selectOption('image-'+id);
+    await launch();
+    assert.equal((await exec('cat',['/data/workspace/preconfigured-proof.txt'])).stdout,id);
+    assert.equal((await exec('codium',['--version'])).exitCode,0);
+    await stop();
+    assert.equal(requestCount,beforeColdBoot);
+    assert.deepEqual(external,[]);
+    console.log('PASS genuine preconfigured image '+id+', tools, native IDE, persistent disk and disconnected restart');
   }else if(process.argv.includes('--desktop')||process.argv.includes('--local-desktop')){
     await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
     await page.waitForFunction(()=>!!navigator.serviceWorker.controller);

@@ -1,0 +1,162 @@
+{
+  "schema": 1,
+  "recipeVersion": "2026.12.06.1",
+  "architecture": "arm64",
+  "base": {
+    "url": "https://mirror.unkernel.dev/github/pithings/unkernel/releases/download/v0.3.0-261202-b033dc7/debian.erofs",
+    "bytes": 77791232,
+    "sha256": "3287d779063081d036e1e616ef0b41c601736ad46ad778ad048644a26eaa7450"
+  },
+  "codium": {
+    "version": "1.126.04524",
+    "url": "https://github.com/VSCodium/vscodium/releases/download/1.126.04524/codium_1.126.04524_arm64.deb",
+    "sha256": "a019ba332b3ffb68dc58afc633ad686ce2074e81af08b6382eed698c5631ee5d"
+  },
+  "dotnet": {
+    "version": "10.0.404",
+    "url": "https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.404/dotnet-sdk-10.0.404-linux-arm64.tar.gz",
+    "sha512": "3533a3869da219cac45c567aadac3d8e96cdf1c6a04fe1c1d5fdeefea5d45af8424488f0144730d11b4a751f7ad546fb11e4c2b2725cd8401efee726711f8f11"
+  },
+  "common": [
+    "xfce4-session",
+    "xfwm4",
+    "xfdesktop4",
+    "xfce4-panel",
+    "thunar",
+    "xvfb",
+    "x11vnc",
+    "dbus-x11",
+    "xterm",
+    "fonts-dejavu-core",
+    "x11-utils",
+    "xdotool",
+    "git"
+  ],
+  "profiles": {
+    "debian-desktop": {
+      "label": "Debian Desktop",
+      "memoryMiB": 2048,
+      "diskGiB": 8,
+      "packages": [],
+      "checks": [
+        [
+          "git",
+          "--version"
+        ]
+      ]
+    },
+    "mightora-web": {
+      "label": "Mightora Web Development",
+      "memoryMiB": 2048,
+      "diskGiB": 8,
+      "packages": [
+        "nodejs",
+        "npm",
+        "node-typescript",
+        "python3",
+        "python3-venv",
+        "sqlite3",
+        "make",
+        "gcc",
+        "g++"
+      ],
+      "checks": [
+        [
+          "/usr/bin/node",
+          "--version"
+        ],
+        [
+          "/usr/bin/npm",
+          "--version"
+        ],
+        [
+          "tsc",
+          "--version"
+        ],
+        [
+          "python3",
+          "--version"
+        ],
+        [
+          "sqlite3",
+          "--version"
+        ],
+        [
+          "gcc",
+          "--version"
+        ]
+      ]
+    },
+    "microsoft-development": {
+      "label": "Microsoft Development",
+      "memoryMiB": 3072,
+      "diskGiB": 12,
+      "packages": [
+        "nodejs",
+        "npm",
+        "node-typescript",
+        "python3",
+        "sqlite3",
+        "libicu76",
+        "libssl3t64",
+        "libgssapi-krb5-2",
+        "zlib1g",
+        "libstdc++6"
+      ],
+      "dotnet": true,
+      "checks": [
+        [
+          "/usr/bin/dotnet",
+          "--version"
+        ],
+        [
+          "/usr/bin/node",
+          "--version"
+        ],
+        [
+          "tsc",
+          "--version"
+        ]
+      ]
+    },
+    "infrastructure": {
+      "label": "Infrastructure",
+      "memoryMiB": 2048,
+      "diskGiB": 8,
+      "packages": [
+        "ansible-core",
+        "openssh-client",
+        "jq",
+        "rsync",
+        "make",
+        "python3",
+        "python3-venv",
+        "shellcheck",
+        "dnsutils",
+        "iproute2"
+      ],
+      "checks": [
+        [
+          "ansible",
+          "--version"
+        ],
+        [
+          "ssh",
+          "-V"
+        ],
+        [
+          "jq",
+          "--version"
+        ],
+        [
+          "shellcheck",
+          "--version"
+        ],
+        [
+          "python3",
+          "--version"
+        ]
+      ]
+    }
+  }
+}
