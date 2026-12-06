@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { stat, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { resolve, sep, extname } from 'node:path';
 import { chromium } from 'playwright';
 
 const root = resolve('dist');
 const types = { '.html':'text/html', '.js':'text/javascript', '.mjs':'text/javascript', '.css':'text/css', '.json':'application/json', '.wasm':'application/wasm', '.webmanifest':'application/manifest+json', '.svg':'image/svg+xml', '.png':'image/png', '.woff2':'font/woff2', '.ttf':'font/ttf' };
+let failAsset=false, requestCount=0;
 const server = createServer(async (req,res) => {
+  requestCount++;
+  if(failAsset&&new URL(req.url,'http://localhost').pathname==='/icon.svg'){res.writeHead(503).end();return;}
   try {
     const path = decodeURIComponent(new URL(req.url,'http://localhost').pathname);
     const file = resolve(root, '.'+(path==='/'?'/index.html':path));
@@ -39,13 +43,13 @@ const server = createServer(async (req,res) => {
 });
 await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
 const origin='http://127.0.0.1:'+server.address().port;
-let browser,context,page;
+let context,page;
+const profile=await mkdtemp(resolve(tmpdir(),'mightora-browser-'));
 const diagnostics=[];
 const external=[];
 try {
-  browser=await chromium.launch({headless:true});
-  console.log('Chromium '+browser.version());
-  context=await browser.newContext();
+  context=await chromium.launchPersistentContext(profile,{headless:true});
+  console.log('Chromium '+(await context.pages()[0].evaluate(()=>navigator.userAgent)));
   context.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin+'/'))external.push(r.url());});
   page=await context.newPage();
   page.on('pageerror',e=>diagnostics.push(e.message));
@@ -93,7 +97,25 @@ try {
     await page.waitForFunction(()=>/Offline assets cached|Offline preparation failed/.test(document.querySelector('#status').textContent),{},{timeout:240000});
     assert.match(await page.locator('#status').textContent(),/^Offline assets cached/);
     const full=await page.evaluate(async()=>Array.from(new Uint8Array(await (await fetch('/icon.svg')).arrayBuffer()).slice(0,8)));
-    await page.close();
+    const pointer=()=>page.evaluate(async()=>{const c=await caches.open('mightora-workspace-offline-meta-v2');return (await c.match('/__mightora_offline_active_v2__')).json();});
+    const original=await pointer();
+    failAsset=true;
+    await page.locator('#offline').click();
+    await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Offline preparation failed:'),{},{timeout:240000});
+    assert.match(await page.locator('#status').textContent(),/icon.svg returned 503/);
+    assert.deepEqual(await pointer(),original,'failed refresh must not replace active snapshot');
+    const keys=await page.evaluate(()=>caches.keys());
+    assert.equal(keys.filter(k=>k.startsWith('mightora-workspace-offline-v2-')).length,1,'incomplete staging cache removed');
+    failAsset=false;
+    console.log('PASS interrupted offline preparation preserves previous snapshot');
+    await context.close();
+    // Playwright offline emulation can miss service-worker fetches after a browser restart.
+    // Actually withdraw the origin, including keep-alive sockets, before cold launch.
+    await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});
+    assert.equal(server.listening,false);
+    const beforeColdBoot=requestCount;
+    context=await chromium.launchPersistentContext(profile,{headless:true,offline:true});
+    context.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin+'/'))external.push(r.url());});
     await context.setOffline(true);
     page=await context.newPage();
     await page.goto(origin,{waitUntil:'load',timeout:60000});
@@ -104,7 +126,8 @@ try {
     assert.equal((await exec('cat',['/data/mightora-smoke.txt'])).stdout,'persistent-smoke');
     assert.equal((await exec('uname',['-s'])).stdout.trim(),'Linux');
     await stop();
-    console.log('PASS cached disconnected boot and disk persistence (same browser context)');
+    assert.equal(requestCount,beforeColdBoot,'no requests reached the local server during disconnected boot');
+    console.log('PASS cached disconnected boot and disk persistence after full Chromium process restart');
   }
   assert.deepEqual(external,[],'Unexpected external HTTP requests');
 } catch(error) {
@@ -112,6 +135,7 @@ try {
   if(page&&!page.isClosed()) console.error('UI status:',await page.locator('#status').textContent({timeout:2000}).catch(()=>'(unavailable)'),'IDE:',await page.locator('#ide-status').textContent({timeout:2000}).catch(()=>'(unavailable)'));
   throw error;
 } finally {
-  await browser?.close();
-  await new Promise(resolve=>server.close(resolve));
+  await context?.close();
+  await rm(profile,{recursive:true,force:true});
+  if(server.listening)await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});
 }

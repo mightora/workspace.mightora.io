@@ -1,5 +1,8 @@
 import {cp,mkdir,readdir,writeFile,rm} from 'node:fs/promises';
 import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+import {createReadStream} from 'node:fs';
+import {stat} from 'node:fs/promises';
 await rm('dist',{recursive:true,force:true});await cp('src','dist',{recursive:true});
 await mkdir('dist/runtime',{recursive:true});await cp('node_modules/unkernel/dist','dist/runtime',{recursive:true});
 for(const name of ['LICENSE','LICENSE-MIT','THIRD-PARTY.md']) await cp('node_modules/unkernel/'+name,'dist/runtime/'+name);
@@ -26,4 +29,10 @@ await cp('node_modules/@xterm/xterm/LICENSE','dist/vendor/xterm-LICENSE');
 await cp('node_modules/@xterm/addon-fit/lib/addon-fit.js','dist/vendor/fit.js');
 await cp('node_modules/@xterm/addon-fit/LICENSE','dist/vendor/fit-LICENSE');
 async function walk(dir,prefix=''){const files=[];for(const e of await readdir(dir,{withFileTypes:true})){const p=prefix+e.name;if(e.isDirectory())files.push(...await walk(join(dir,e.name),p+'/'));else if(!p.endsWith('.map')&&!p.endsWith('.mts')&&!p.startsWith('runtime/node')&&!p.startsWith('runtime/cli'))files.push('/'+p);}return files;}
-const files=(await walk('dist')).filter(p=>p!='/sw.js'&&p!='/_headers');await writeFile('dist/assets.json',JSON.stringify(files));
+await writeFile('dist/build.json',JSON.stringify({commit:process.env.GITHUB_SHA||'local',schema:1}));
+const files=(await walk('dist')).filter(p=>p!='/sw.js'&&p!='/_headers').sort();
+await writeFile('dist/assets.json',JSON.stringify(files));
+const assets=[];
+for(const path of files){const file='dist'+path;const hash=createHash('sha256');for await(const chunk of createReadStream(file))hash.update(chunk);assets.push({path,bytes:(await stat(file)).size,sha256:hash.digest('hex')});}
+const version=createHash('sha256').update(JSON.stringify(assets)).digest('hex');
+await writeFile('dist/offline-manifest.json',JSON.stringify({schema:2,version,assets}));
