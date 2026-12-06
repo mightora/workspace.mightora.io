@@ -59,5 +59,5 @@ References: https://github.com/copy/v86 ; https://www.pcjs.org/ ; https://js-dos
 Release gates: actual browser execution, offline restart, storage recovery, security scanning, licence/source compliance, mobile and keyboard tests. No portable standalone edition. No paid infrastructure by default. Do not mark untested features complete.
 
 ## Preconfigured image generation increment
-- [ ] Four ARM64 EROFS recipes and reusable generator: implementation in `roadmap/preconfigured-images`, [build instructions](docs/ENVIRONMENT-IMAGES.md). CI build and guest tests pending; no image distribution or catalogue claims.
-- [ ] Import manifest + image, pin identity, select independent disk, launch native desktop and tools, test cold offline reopen. Retain all existing profiles and data.
+- [ ] Four ARM64 EROFS recipes and reusable generator: implementation in `roadmap/preconfigured-images`, [build instructions](docs/ENVIRONMENT-IMAGES.md). CI build and guest tests pending; no public image distribution.
+- [ ] Single-file .mwimage import, pinned local identity, independent digest-keyed disk and native launch implemented on branch; validate actual tools and cold offline reopen. Retain all existing profiles and data.

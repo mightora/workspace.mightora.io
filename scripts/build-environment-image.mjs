@@ -27,7 +27,7 @@ async function download(spec,file,algorithm='sha256'){
 }
 try{
   await mkdir(out,{recursive:true});
-  const image=join(out,id+'-'+config.recipeVersion+'.erofs'),manifest=join(out,id+'-'+config.recipeVersion+'.json');
+  const image=join(out,id+'-'+config.recipeVersion+'.mwimage'),manifest=join(out,id+'-'+config.recipeVersion+'.json');
   for(const f of [image,manifest]){try{await stat(f);throw Error('Refusing to overwrite '+f);}catch(e){if(e.code!=='ENOENT')throw e;}}
   const inputs=join(tmp,'input');await mkdir(inputs);
   await Promise.all([download(config.base,join(tmp,'base.erofs')),download(config.codium,join(inputs,'codium_1.126.04524_arm64.deb')),profile.dotnet?download(config.dotnet,join(inputs,'dotnet.tar.gz'),'sha512'):Promise.resolve()]);
@@ -47,8 +47,12 @@ try{
   run(['run','--rm','-v',volume,toolsImage,'sh','-euxc','mkfs.erofs -zzstd,level=15 -L kwroot --tar=f /work/profile.erofs /work/rootfs.tar; fsck.erofs /work/profile.erofs; chmod 644 /work/profile.erofs']);
   const size=(await stat(join(tmp,'profile.erofs'))).size;
   const metadata={schema:1,recipeVersion:config.recipeVersion,profile:id,label:profile.label,architecture:'arm64',format:'erofs',bytes:size,sha256:await digest(join(tmp,'profile.erofs')),base:config.base,codium:config.codium,...(profile.dotnet?{dotnet:config.dotnet}:{}),memoryMiB:profile.memoryMiB,diskGiB:profile.diskGiB,packages:(await readFile(join(inventory,'packages.tsv'),'utf8')).trim().split('\n').map(line=>line.split('\t')),downloadedDebs:(await readFile(join(inventory,'deb-sha256.txt'),'utf8')).trim().split('\n').filter(Boolean),builderImage:toolsImage,publication:'personal-local-build-only; redistribution not reviewed'};
-  // Copy across filesystem boundaries safely, and never overwrite existing images.
-  await copyFile(join(tmp,'profile.erofs'),image,1);
+  if(size>1024*1024*1024)throw Error('Profile exceeds the browser 1 GiB local image limit');
+  const identity=Buffer.from(JSON.stringify({schema:1,profile:id,recipeVersion:config.recipeVersion,architecture:'arm64',format:'erofs',bytes:size,sha256:metadata.sha256}));
+  const header=Buffer.alloc(12);header.write('MWIMG001');header.writeUInt32LE(identity.length,8);
+  // The one-file import contains a real EROFS image, not a package installer.
+  async function* bytes(){yield header;yield identity;yield* createReadStream(join(tmp,'profile.erofs'));}
+  await pipeline(Readable.from(bytes()),createWriteStream(image,{flags:'wx'}));
   await writeFile(manifest,JSON.stringify(metadata,null,2)+'\n',{flag:'wx'});
   console.log('Created genuine EROFS image: '+image+' ('+size+' bytes), manifest: '+manifest);
 }catch(e){console.error(e.message);process.exitCode=1;}

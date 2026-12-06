@@ -4,7 +4,7 @@ import {webcrypto,createHash} from 'node:crypto';
 import {ENVIRONMENTS,environment,imagePath,environmentForPath,verifyImage} from '../src/environments.js';
 test('each environment uses an independent disk and legacy disk is preserved',()=>{
   assert.equal(environment('essential').disk,'kwdata');
-  assert.equal(new Set(Object.values(ENVIRONMENTS).map(e=>e.disk)).size,4);
+  assert.equal(new Set(Object.values(ENVIRONMENTS).map(e=>e.disk)).size,8);
   assert.equal(environment('desktop').diskBytes,8*1024*1024*1024);
   assert.equal(imagePath(environment('desktop')),imagePath(environment('debian')));
   assert.throws(()=>environment('__proto__'));

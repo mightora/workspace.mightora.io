@@ -1,8 +1,9 @@
 import {initWorkspace} from './linux-files.js';
-import {environment,imageAvailable,importImage,bootOptions,ensureImage} from './environments.js';
+import {environment,imageAvailable,importImage,bootOptions,ensureImage,isGraphical} from './environments.js';
 import {createDisplay} from './display.js';
 import {createDesktop,provisionDesktop} from './desktop.js';
 import {readDesktopBundle} from './desktop-bundle.js';
+import {importLocalImage} from './local-images.js';
 
 const $=id=>document.getElementById(id);
 let vm,starting=false,stopping=false,importing=false,prompt,term,fit,terminalData,activeEnvironment=null;
@@ -30,16 +31,17 @@ function controls(running){
   $('send').disabled=!running||starting||stopping;
   $('environment').disabled=running||starting||importing;
   $('desktop-import').disabled=running||starting||importing;
+  $('preconfigured-import').disabled=running||starting||importing;
   $('launch-desktop').disabled=!desktopEnabled||running||starting||importing;
-  $('desktop-stop').disabled=!running||starting||stopping||activeEnvironment!=='desktop';
-  $('desktop-fullscreen').hidden=activeEnvironment!=='desktop';
-  $('launch-ide').hidden=activeEnvironment!=='desktop';
+  $('desktop-stop').disabled=!running||starting||stopping||!isGraphical(activeEnvironment);
+  $('desktop-fullscreen').hidden=!isGraphical(activeEnvironment);
+  $('launch-ide').hidden=!isGraphical(activeEnvironment);
   $('desktop-fullscreen').disabled=!desktop.connected||!$('xfce-display').requestFullscreen;
   $('launch-ide').disabled=!desktop.connected||starting||stopping;
-  $('linux-display').hidden=activeEnvironment==='desktop';
-  $('display-fullscreen').hidden=activeEnvironment==='desktop';
-  $('boot').textContent=$('environment').value==='desktop'?'Launch Desktop':'Start Linux';
-  $('import-environment').disabled=running||starting||importing||$('environment').value==='essential';
+  $('linux-display').hidden=isGraphical(activeEnvironment);
+  $('display-fullscreen').hidden=isGraphical(activeEnvironment);
+  $('boot').textContent=isGraphical($('environment').value)?'Launch Desktop':'Start Linux';
+  $('import-environment').disabled=running||starting||importing||($('environment').value==='essential'||Boolean(environment($('environment').value).localProfile));
   const state=running&&!starting&&!stopping?'running':'stopped';
   if(state!==lastLinuxState){lastLinuxState=state;window.dispatchEvent(new CustomEvent('linux-state',{detail:state}));}
 }
@@ -48,7 +50,7 @@ async function refreshEnvironment(){
   try{
     const env=environment(id);const available=await imageAvailable(id);
     if($('environment').value!==id||importing)return;
-    envStatus(env.label+(available?' · Ready to start':' · Downloads automatically on first launch')+' · '+env.memoryMiB+' MiB guest memory · Separate persistent disk');
+    envStatus(env.label+(available?' · Ready to start':env.localProfile?' · Import a local .mwimage first':' · Downloads automatically on first launch')+' · '+env.memoryMiB+' MiB guest memory · Separate persistent disk');
   }catch(e){envStatus(e.message);}
 }
 $('environment').onchange=()=>{controls(!!vm);void refreshEnvironment();};
@@ -61,6 +63,19 @@ $('environment-image').onchange=async()=>{
   try{await importImage(file,id);envStatus(environment(id).label+' · Verified and stored locally');}
   catch(e){envStatus('Import failed: '+e.message);}
   finally{importing=false;controls(!!vm);}
+};
+$('preconfigured-import').onclick=()=>$('preconfigured-file').click();
+$('preconfigured-file').onchange=async()=>{
+  const file=$('preconfigured-file').files[0];$('preconfigured-file').value='';
+  if(!file||vm||starting||importing)return;
+  importing=true;controls(false);
+  const report=message=>$('preconfigured-status').textContent=message;
+  try{
+    const m=await importLocalImage(file,report);
+    $('environment').value='image-'+m.profile;
+    report('Image verified and stored. Choose Launch Desktop; no package installation is needed.');
+  }catch(e){report('Import failed: '+e.message);}
+  finally{importing=false;controls(!!vm);void refreshEnvironment();}
 };
 $('desktop-import').onclick=()=>$('desktop-bundle-file').click();
 $('desktop-bundle-file').onchange=async()=>{
@@ -120,6 +135,8 @@ $('boot').onclick=async()=>{
       await provisionDesktop(machine,message=>{status(message);$('display-status').textContent=message;},'/desktop-bundle.json',localDesktopBundle);
       localDesktopBundle=null;
       try{localStorage.setItem(DESKTOP_READY,'true');}catch{}
+    }
+    if(isGraphical(id)){
       await desktop.start(machine);
       $('desktop').scrollIntoView({block:'start'});
     }

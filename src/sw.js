@@ -1,3 +1,4 @@
+import {LOCAL_IMAGE_PREFIX,localImageResponse} from './local-images.js';
 import {cachedRangeResponse} from './range.js';
 import {activeCache,prepareSnapshot} from './offline.js';
 import {IMAGE_CACHE,IMAGE_PREFIX,environmentForPath} from './environments.js';
@@ -20,6 +21,18 @@ self.addEventListener('message',e=>{
 self.addEventListener('fetch',e=>{
   const url=new URL(e.request.url);
   if(url.origin!==self.location.origin)return;
+  if(url.pathname.startsWith(LOCAL_IMAGE_PREFIX)){
+    e.respondWith((async()=>{
+      try{
+        const item=await localImageResponse(e.request);
+        if(!item?.response)return new Response('Import this preconfigured image first',{status:404});
+        const {manifest:m,response}=item;
+        if(e.request.method==='HEAD')return new Response(null,{status:200,headers:response.headers});
+        const range=e.request.headers.get('range');
+        return range?(await cachedRangeResponse(response,range)||new Response(null,{status:416,headers:{'Content-Range':'bytes */'+m.bytes}})):response;
+      }catch{return new Response('Local image unavailable',{status:404});}
+    })());return;
+  }
   if(url.pathname.startsWith(IMAGE_PREFIX)){
     e.respondWith((async()=>{
       const env=environmentForPath(url.pathname);
