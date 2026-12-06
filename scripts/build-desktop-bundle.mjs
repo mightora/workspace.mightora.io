@@ -25,6 +25,7 @@ try{
     console.log('Resolving signed Debian ARM64 packages inside local Docker…');
     const command=['run','--rm','-v',dir+':/bundle','debian:trixie-slim','sh','-euxc',
       'dpkg --add-architecture arm64; apt-get update; touch /tmp/empty-status; apt-get -o APT::Architecture=arm64 -o APT::Architectures::=arm64 -o Dir::State::status=/tmp/empty-status -o Dir::Cache::archives=/bundle/packages --download-only --no-install-recommends -y install xfce4-session xfwm4 xfdesktop4 xfce4-panel thunar xvfb x11vnc dbus-x11 xterm fonts-dejavu-core x11-utils xdotool git /bundle/'+ASSET+'; cp /bundle/'+ASSET+' /bundle/packages/; chmod -R a+rX /bundle'];
+    if(typeof process.getuid==='function'&&typeof process.getgid==='function')command[command.length-1]+='; chown -R '+process.getuid()+':'+process.getgid()+' /bundle';
     const result=spawnSync('docker',command,{stdio:'inherit'});
     if(result.error||result.status!==0)throw Error('Local Docker package resolution failed; ensure Docker is running in Linux container mode.');
   }
