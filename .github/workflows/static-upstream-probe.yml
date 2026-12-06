@@ -1,0 +1,55 @@
+name: Static upstream package availability
+on:
+  push:
+    branches: [roadmap/desktop-profile]
+    paths: ['.github/workflows/static-upstream-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Probe official Debian mirrors and pinned VSCodium repository
+        run: |
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          import {createServer} from 'node:http';
+          const listing=await (await fetch('https://www.debian.org/mirror/list')).text();
+          const urls=[];
+          for(const match of listing.matchAll(/href="(https:\/\/[^"]+\/debian\/?)"/gi)){
+            const u=new URL(match[1]);if(!urls.includes(u.href))urls.push(u.href.replace(/\/$/,''));
+          }
+          // The official list also advertises HTTP links; test HTTPS only.
+          for(const match of listing.matchAll(/href="(http:\/\/[^"]+\/debian\/?)"/gi)){
+            const u=new URL(match[1]);u.protocol='https:';if(!urls.includes(u.href.replace(/\/$/,'')))urls.push(u.href.replace(/\/$/,''));
+          }
+          urls.push('https://snapshot.debian.org/archive/debian/20261205T000000Z','https://snapshot-cloudflare.debian.org/archive/debian/20261205T000000Z','https://deb.debian.org/debian');
+          const candidates=[...new Set(urls)].slice(0,160).map(u=>u+'/pool/main/x/xfce4-session/xfce4-session_4.20.2-2_arm64.deb');
+          candidates.push('https://repo.vscodium.dev/deb/pool/main/c/codium/codium_1.126.04524_arm64.deb','https://paulcarroty.gitlab.io/vscodium-deb-rpm-repo/debs/pool/main/c/codium/codium_1.126.04524_arm64.deb');
+          const server=createServer((q,r)=>{r.writeHead(200,{'Content-Type':'text/html','Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'});r.end('<!doctype html>Static downloads');});
+          await new Promise(r=>server.listen(0,'127.0.0.1',r));
+          const browser=await chromium.launch();
+          try{
+            const page=await browser.newPage();await page.goto('http://127.0.0.1:'+server.address().port);
+            console.log('MIRROR_COUNT='+candidates.length);
+            for(let i=0;i<candidates.length;i+=12){
+              const results=await page.evaluate(async urls=>Promise.all(urls.map(async url=>{
+                try{
+                  const r=await fetch(url,{credentials:'omit',signal:AbortSignal.timeout(12000)});
+                  if(!r.ok)return {url,status:r.status};
+                  const b=await r.arrayBuffer();
+                  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),n=>n.toString(16).padStart(2,'0')).join('');
+                  return {url,status:r.status,bytes:b.byteLength,hash,magic:new TextDecoder().decode(b.slice(0,8))};
+                }catch(e){return {url,error:e.message};}
+              })),candidates.slice(i,i+12));
+              for(const result of results)console.log('MIRROR_RESULT='+JSON.stringify(result));
+            }
+          }finally{await browser.close();server.close();}
+          JS
