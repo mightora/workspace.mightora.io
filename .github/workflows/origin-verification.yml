@@ -1,0 +1,29 @@
+name: Verify Pages origin
+on:
+  push:
+    branches: [ops/pages-origin-verification]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Check current live site and GitHub Pages directly
+        shell: bash
+        run: |
+          set -u
+          host=workspace.mightora.io
+          echo 'Live custom hostname (normal DNS)'
+          curl --max-time 15 -sS -D - -o /tmp/live.html "https://$host/" || true
+          echo 'GitHub Pages project URL (without following redirect)'
+          curl --max-time 15 -sS -D - -o /tmp/project.html https://mightora.github.io/workspace.mightora.io/ || true
+          echo 'GitHub Pages origin with custom host and strict TLS'
+          curl --max-time 15 --resolve "$host:443:185.199.108.153" -sS -D /tmp/origin-headers -o /tmp/origin.html -w 'HTTP %{http_code}\n' "https://$host/" || exit 1
+          cat /tmp/origin-headers
+          grep -qi 'Mightora Workspace' /tmp/origin.html || exit 1
+          echo 'Check runtime JavaScript at the custom origin'
+          curl --max-time 15 --resolve "$host:443:185.199.108.153" -fsS "https://$host/app.js" -o /tmp/app.js || exit 1
+          grep -q 'Waiting for Linux shell' /tmp/app.js || exit 1
+          echo 'Strict TLS, expected application HTML and updated runtime confirmed'
