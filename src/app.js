@@ -69,7 +69,15 @@ $('boot').onclick=async()=>{
     const support=await runtime.checkSupport();if(!support.ok)throw Error(support.problems.join('; '));
     if(id==='desktop'&&!desktopEnabled)throw Error('Desktop package source unavailable in this release');
     await ensureImage(id,message=>{status(message);envStatus(message);});
-    if(id!=='essential'){await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller)throw Error('Linux image service is starting. Reload and launch again.');}
+    if(id!=='essential'){
+      if(!navigator.serviceWorker)throw Error('Linux image storage requires service workers.');
+      await navigator.serviceWorker.ready;
+      if(!navigator.serviceWorker.controller)await new Promise((resolve,reject)=>{
+        const changed=()=>{if(navigator.serviceWorker.controller){clearTimeout(timer);navigator.serviceWorker.removeEventListener('controllerchange',changed);resolve();}};
+        const timer=setTimeout(()=>{navigator.serviceWorker.removeEventListener('controllerchange',changed);reject(Error('Linux image service is starting. Reload and launch again.'));},10000);
+        navigator.serviceWorker.addEventListener('controllerchange',changed);changed();
+      });
+    }
     const options=await bootOptions(id);
     status('Booting local Linux…');
     const machine=await runtime.createKernel({...options,worker:true,cpus:crossOriginIsolated?2:1,onDisplay:display.onDisplay});
