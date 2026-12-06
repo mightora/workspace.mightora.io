@@ -1,4 +1,8 @@
 # Changelog
+## Unreleased — browser acceptance branch
+- Require successful guest shell execution before reporting Linux ready; prevent commands and duplicate shutdown requests during lifecycle transitions.
+- Serve single byte-range responses from complete cached assets when disconnected, with exact 206/416 headers and unit tests. Cache versioning and atomic updates remain outstanding.
+- Add Playwright Chromium smoke tests for real guest execution, editor, terminal, project staging, OPFS persistence, offline range requests, offline restart and external request detection; pin the CI browser runner to Ubuntu 24.04. Browser acceptance is not complete until the run passes.
 ## 0.2.0 (experimental)
 Monaco editor, xterm.js console, multiple local projects, six source templates, project staging to Linux, sandboxed HTML preview, JSON/Base64/URL utilities. Runtime and offline browser acceptance tests pending.
 ## 0.1.0
