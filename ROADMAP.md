@@ -8,4 +8,21 @@
 - Phase 6: PostgreSQL, web preview, snapshots, opt-in networking.
 - Phase 7: community templates, embedded labs, extension system.
 
+
+## Phase 4A — Full VS Code-class workspace (planned, high priority)
+
+Provide a separate, optional full IDE in addition to the lightweight Monaco workbench. Target Code - OSS / VSCodium running inside the local Debian ARM64 guest, with a graphical desktop integration; evaluate code-server as a browser-native alternative only if its guest HTTP and WebSocket transport can be bridged entirely within the browser. No remote compute, tunnel, public guest port or paid infrastructure. Evaluate official Microsoft VS Code only if its distribution and extension terms explicitly permit the intended use; do not redistribute proprietary Microsoft assets or Marketplace extensions without permission. Use Open VSX or locally imported compatible VSIX packages subject to their licences; do not assume Microsoft Marketplace, Copilot, Pylance or proprietary extensions are available.
+
+- [ ] Spike: boot Debian ARM64, run a pinned Code - OSS/VSCodium build or code-server, measure memory/startup and confirm browser/device support. Test Electron/Chromium requirements, guest graphics or HTTP plus WebSocket bridge, and isolation.
+- [ ] Package an optional, versioned, integrity-checked IDE environment with runtime dependencies, licences and corresponding source where required. Respect GitHub Pages asset/site limits; investigate chunked assets. Cache all required files for offline launch.
+- [ ] Add a Launch full IDE action, full-screen/windowed modes, lifecycle controls and clear resource requirements. Keep Monaco available on low-memory devices.
+- [ ] Share project filesystem with the lightweight editor, integrated guest terminal, Git repositories and installed language toolchains. Prevent conflicting writes and protect user project backups.
+- [ ] Validate Explorer, tabs, command palette, search/replace, settings, themes, keybindings, integrated terminal, Git changes/history, tasks, debugging and language servers with compatible extensions.
+- [ ] Support optional Open VSX discovery and offline VSIX import, explicit network consent for downloads, extension licence/compatibility checks and persistent settings. Default guest network remains disabled.
+- [ ] Acceptance: launch and reopen a project, edit/save files both ways, run and debug a sample project, commit to local Git, install a compatible extension, restart offline with all required assets cached, restore settings and project files, verify zero external runtime requests in offline mode. Test Chromium, Firefox and Safari where supported; document unsupported combinations and performance limits.
+
+Dependencies: reliable local Linux boot, shared filesystem, language runtimes and image distribution; graphical integration for desktop Code - OSS or a proven local WebSocket bridge for code-server. This is a feasibility-gated milestone, not a claim that the full IDE currently works.
+
+References: https://github.com/microsoft/vscode ; https://github.com/VSCodium/vscodium ; https://github.com/coder/code-server ; https://code.visualstudio.com/docs/supporting/faq ; https://open-vsx.org/
+
 Release gates: actual browser execution, offline restart, storage recovery, security scanning, licence/source compliance, mobile and keyboard tests. No portable standalone edition. No paid infrastructure by default. Do not mark untested features complete.
