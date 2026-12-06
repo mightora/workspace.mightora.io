@@ -31,9 +31,10 @@ jobs:
               'https://mirror.unkernel.dev/github/pithings/unkernel/releases/download/v0.3.0-261202-b033dc7/debian.erofs',
               'https://github.com/VSCodium/vscodium/releases/download/1.126.04524/codium_1.126.04524_arm64.deb',
               'https://download.vscodium.com/debs/dists/vscodium/main/binary-arm64/Packages',
-              'https://repo.vscodium.dev/debs/dists/vscodium/main/binary-arm64/Packages',
+              'https://repo.vscodium.dev/deb/dists/vscodium/main/binary-arm64/Packages',
+              'https://paulcarroty.gitlab.io/vscodium-deb-rpm-repo/debs/dists/vscodium/main/binary-arm64/Packages',
               'https://deb.debian.org/debian/pool/main/x/xfce4-session/xfce4-session_4.20.2-2_arm64.deb',
-              'https://ftp.debian.org/debian/pool/main/x/xfce4-session/xfce4-session_4.20.2-2_arm64.deb'
+              ...['https://mirrors.kernel.org/debian','https://mirror.leaseweb.com/debian','https://mirror.bytemark.co.uk/debian','https://debian.mirror.ac.za/debian','https://mirror.tngnet.com/debian','https://ftp.uk.debian.org/debian','https://cloudfront.debian.net/debian','https://mirror.csclub.uwaterloo.ca/debian'].map(base=>base+'/pool/main/x/xfce4-session/xfce4-session_4.20.2-2_arm64.deb')
             ]){
               const result=await page.evaluate(async url=>{
                 try{
