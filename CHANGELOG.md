@@ -1,5 +1,7 @@
 # Changelog
-## Unreleased — offline reliability
+## Unreleased — offline reliability and reproducible release
+- Commit npm-generated dependency lockfile, including Playwright; use npm ci in CI and release builds.
+- Add post-deploy strict HTTPS, exact build commit, isolation and actual browser Linux smoke check.
 - Generate a versioned SHA-256 asset manifest and build commit marker; verify every downloaded asset before switching the active offline cache. Keep the last complete snapshot on failed refresh.
 - Add offline preparation progress and a Chromium persistent-profile cold restart test, including interrupted-download recovery.
 ## Previous unreleased — browser acceptance
