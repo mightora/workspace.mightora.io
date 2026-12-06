@@ -76,6 +76,67 @@ try {
     await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Linux exited:'),{},{timeout:60000});
     assert.equal(await page.locator('#boot').isEnabled(),true);
   };
+  if(process.argv.includes('--desktop')){
+    await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+    await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+    await page.locator('#launch-desktop').waitFor({state:'visible',timeout:30000});
+    // Use actual verified upstream bytes, intercepted only for this isolated CI
+    // test; upstream CORS was separately verified in Chromium.
+    const image=await fetchDistro('debian');
+    await page.route('https://mirror.unkernel.dev/github/pithings/unkernel/releases/download/v0.3.0-261202-b033dc7/debian.erofs',route=>route.fulfill({path:image,headers:{'Access-Control-Allow-Origin':'*','Content-Type':'application/octet-stream'}}));
+    await page.locator('#launch-desktop').click();
+    await page.waitForFunction(()=>/Linux running locally|Boot failed:/.test(document.querySelector('#status').textContent),{},{timeout:900000});
+    assert.equal(await page.locator('#status').textContent(),'Linux running locally');
+    const canvas=page.locator('#xfce-display canvas');
+    await canvas.waitFor({state:'visible'});
+    await page.waitForFunction(()=>{
+      const c=document.querySelector('#xfce-display canvas');if(!c||c.width!==1024||c.height!==768)return false;
+      const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,colors=new Set();
+      for(let i=0;i<d.length;i+=128){colors.add(d[i]+','+d[i+1]+','+d[i+2]);if(colors.size>20)return true;}return false;
+    },{},{timeout:60000});
+    await page.locator('#launch-ide').click();
+    let ide;
+    for(let i=0;i<90;i++){
+      ide=await exec('xwininfo',['-root','-tree'],{env:{DISPLAY:':1'}});
+      if(/VSCodium|Visual Studio Code|Code - OSS/i.test(ide.stdout))break;
+      await new Promise(r=>setTimeout(r,1000));
+    }
+    assert.match(ide.stdout,/VSCodium|Visual Studio Code|Code - OSS/i);
+    console.log('PASS actual Workspace launch button provisions Xfce and opens native IDE window');
+    await exec('sh',['-c','printf "%s" desktop-persist > /data/workspace/desktop-proof.txt']);
+    await page.locator('#desktop-stop').click();
+    await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Linux exited:'),{},{timeout:60000});
+    await page.locator('#offline').click();
+    await page.waitForFunction(()=>/Offline assets cached|Offline preparation failed/.test(document.querySelector('#status').textContent),{},{timeout:240000});
+    assert.match(await page.locator('#status').textContent(),/^Offline assets cached/);
+    await context.close();
+    await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});
+    const beforeColdBoot=requestCount;
+    context=await chromium.launchPersistentContext(profile,{headless:true,offline:true});
+    context.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin+'/'))external.push(r.url());});
+    await context.setOffline(true);page=await context.newPage();
+    await page.goto(origin,{waitUntil:'load',timeout:60000});
+    await page.locator('#launch-desktop').waitFor({state:'visible',timeout:30000});
+    await page.locator('#launch-desktop').click();
+    await page.waitForFunction(()=>/Linux running locally|Boot failed:/.test(document.querySelector('#status').textContent),{},{timeout:180000});
+    assert.equal(await page.locator('#status').textContent(),'Linux running locally');
+    assert.equal((await exec('cat',['/data/workspace/desktop-proof.txt'])).stdout,'desktop-persist');
+    assert.match((await exec('codium',['--version'])).stdout,/1\.126\.04524/);
+    await page.locator('#launch-ide').click();
+    await page.locator('#xfce-display canvas').waitFor({state:'visible'});
+    for(let i=0;i<90;i++){
+      ide=await exec('xwininfo',['-root','-tree'],{env:{DISPLAY:':1'}});
+      if(/VSCodium|Visual Studio Code|Code - OSS/i.test(ide.stdout))break;
+      await new Promise(r=>setTimeout(r,1000));
+    }
+    assert.match(ide.stdout,/VSCodium|Visual Studio Code|Code - OSS/i);
+    await page.locator('#desktop-stop').click();
+    await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Linux exited:'),{},{timeout:60000});
+    assert.equal(requestCount,beforeColdBoot);
+    assert.deepEqual(external.filter(u=>u!=='https://mirror.unkernel.dev/github/pithings/unkernel/releases/download/v0.3.0-261202-b033dc7/debian.erofs'),[]);
+    console.log('PASS full desktop and native IDE relaunch offline after browser cold restart');
+    process.exitCode=0;
+  }else{
   await boot();
   assert.equal(await page.locator('#environment').isDisabled(),true);
   const uname=await exec('uname',['-s']);
@@ -238,6 +299,7 @@ try {
     console.log('PASS cached disconnected boot and disk persistence after full Chromium process restart');
   }
   assert.deepEqual(external,[],'Unexpected external HTTP requests');
+  }
 } catch(error) {
   console.error('Browser diagnostics:',diagnostics.slice(-50));
   if(page&&!page.isClosed()) console.error('UI status:',await page.locator('#status').textContent({timeout:2000}).catch(()=>'(unavailable)'),'IDE:',await page.locator('#ide-status').textContent({timeout:2000}).catch(()=>'(unavailable)'));
