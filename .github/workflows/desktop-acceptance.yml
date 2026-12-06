@@ -4,6 +4,7 @@ on:
     branches: [roadmap/desktop-profile]
     paths:
       - '.github/workflows/desktop-acceptance.yml'
+      - 'scripts/desktop-source-inventory.py'
 permissions:
   contents: read
 jobs:
@@ -60,3 +61,17 @@ jobs:
           console.log('CI desktop package count',packages.length);
           JS
       - run: node scripts/browser-smoke.mjs --desktop
+      - name: Inventory corresponding source archives (not a publication approval)
+        run: |
+          docker run --rm -v "$PWD/probe-bundle:/bundle" -v "$PWD/scripts/desktop-source-inventory.py:/inventory.py:ro" debian:trixie-slim sh -euxc '
+            sed -i "s/^Types: deb$/Types: deb deb-src/" /etc/apt/sources.list.d/debian.sources
+            apt-get update
+            apt-get install -y --no-install-recommends python3
+            python3 /inventory.py /bundle/packages /bundle/source-inventory.json
+          '
+      - name: Retain metadata only, not third-party binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-source-inventory
+          path: probe-bundle/source-inventory.json
+          retention-days: 7
