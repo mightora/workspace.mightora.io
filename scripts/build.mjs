@@ -17,5 +17,13 @@ const {createRequire}=await import('node:module');const require=createRequire(im
 const footer=yaml.load(yamlText);if(!Array.isArray(footer.sections)||footer.sections.length<3||!Array.isArray(footer.brands))throw Error('Invalid central footer');
 for(const [i,brand] of footer.brands.entries()){const url=new URL(brand.logo);if(url.protocol!=='https:')throw Error('Invalid footer logo');const res=await fetch(url);if(!res.ok)throw Error('Footer logo: '+res.status);const ext=url.pathname.split('.').pop();if(!/^(png|jpg|jpeg|webp|svg)$/i.test(ext))throw Error('Unsupported footer image');const name='footer-brand-'+i+'.'+ext;await writeFile('dist/brand/'+name,Buffer.from(await res.arrayBuffer()));brand.logo='/brand/'+name;}
 await writeFile('dist/brand/footer.json',JSON.stringify(footer));
+await mkdir('dist/vendor',{recursive:true});
+await cp('node_modules/monaco-editor/min/vs','dist/vendor/monaco/vs',{recursive:true});
+await cp('node_modules/monaco-editor/LICENSE','dist/vendor/monaco/LICENSE');
+await cp('node_modules/@xterm/xterm/lib/xterm.js','dist/vendor/xterm.js');
+await cp('node_modules/@xterm/xterm/css/xterm.css','dist/vendor/xterm.css');
+await cp('node_modules/@xterm/xterm/LICENSE','dist/vendor/xterm-LICENSE');
+await cp('node_modules/@xterm/addon-fit/lib/addon-fit.js','dist/vendor/fit.js');
+await cp('node_modules/@xterm/addon-fit/LICENSE','dist/vendor/fit-LICENSE');
 async function walk(dir,prefix=''){const files=[];for(const e of await readdir(dir,{withFileTypes:true})){const p=prefix+e.name;if(e.isDirectory())files.push(...await walk(join(dir,e.name),p+'/'));else if(!p.endsWith('.map')&&!p.endsWith('.mts')&&!p.startsWith('runtime/node')&&!p.startsWith('runtime/cli'))files.push('/'+p);}return files;}
 const files=(await walk('dist')).filter(p=>p!='/sw.js'&&p!='/_headers');await writeFile('dist/assets.json',JSON.stringify(files));
