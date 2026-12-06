@@ -25,3 +25,5 @@ Release-first: reuse existing successful evidence for unchanged code; one propor
 
 ## Image build checkpoint
 The `roadmap/preconfigured-images` branch introduces the versioned recipe matrix and actual local EROFS generator. Read [docs/ENVIRONMENT-IMAGES.md](docs/ENVIRONMENT-IMAGES.md). The branch now also implements a single .mwimage local import with hash-verified cached EROFS and separate digest-keyed disks. Inspect per-profile build and actual browser acceptance matrix logs before promoting any image. Do not claim launch support until passing evidence. Main remains the last proven application release. Do not upload the generated binaries.
+
+Checkpoint: PR #7, implementation SHA 0e092a1cfc561550e64b900e9b1af18482b937d3. Existing regression CI 47646624081 passed; new image/browser matrix 47646624057 running at last read-back. Inspect completed jobs before claiming image availability. No production deployment of this branch yet. See STATUS and ENVIRONMENT-IMAGES.md. Do not rerun prior passing tests for documentation-only changes.
