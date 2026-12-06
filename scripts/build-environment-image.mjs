@@ -30,15 +30,16 @@ try{
   const image=join(out,id+'-'+config.recipeVersion+'.erofs'),manifest=join(out,id+'-'+config.recipeVersion+'.json');
   for(const f of [image,manifest]){try{await stat(f);throw Error('Refusing to overwrite '+f);}catch(e){if(e.code!=='ENOENT')throw e;}}
   const inputs=join(tmp,'input');await mkdir(inputs);
-  await Promise.all([download(config.base,join(tmp,'base.erofs')),download(config.codium,join(inputs,'codium.deb')),profile.dotnet?download(config.dotnet,join(inputs,'dotnet.tar.gz'),'sha512'):Promise.resolve()]);
+  await Promise.all([download(config.base,join(tmp,'base.erofs')),download(config.codium,join(inputs,'codium_1.126.04524_arm64.deb')),profile.dotnet?download(config.dotnet,join(inputs,'dotnet.tar.gz'),'sha512'):Promise.resolve()]);
   await copyFile(join(root,'images/provision.sh'),join(inputs,'provision.sh'));
   await writeFile(join(inputs,'identity'),id+'-'+config.recipeVersion+'\n');
   toolsImage=run(['build','--quiet','-f',join(root,'images/Dockerfile.tools'),join(root,'images')],{stdio:['ignore','pipe','inherit']});
   const volume=tmp+':/work';
-  run(['run','--rm','-v',volume,toolsImage,'sh','-euxc','mkdir /work/base; fsck.erofs --extract=/work/base /work/base.erofs; tar --numeric-owner --xattrs --acls -cpf /work/base.tar -C /work/base .']);
+  run(['run','--rm','-v',volume,toolsImage,'sh','-euxc','mkdir /work/base; fsck.erofs --extract=/work/base /work/base.erofs; tar --numeric-owner --xattrs --acls -cpf /work/base.tar -C /work/base .; rm -rf /work/base']);
   baseImage=run(['import','--platform','linux/arm64',join(tmp,'base.tar')],{stdio:['ignore','pipe','inherit']});
   container=run(['create','--platform','linux/arm64','--user','0','-v',inputs+':/build-input:ro',baseImage,'/bin/sh','/build-input/provision.sh',...config.common,...profile.packages],{stdio:['ignore','pipe','inherit']});
   run(['start','-a',container]);
+  if(run(['inspect','--format','{{.State.ExitCode}}',container],{stdio:['ignore','pipe','inherit']})!=='0')throw Error('Profile package provisioning failed');
   const inventory=join(tmp,'inventory');await mkdir(inventory);
   run(['cp',container+':/usr/share/mightora-image/.',inventory]);
   run(['export','-o',join(tmp,'rootfs.tar'),container]);

@@ -10,10 +10,23 @@ printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d
 chmod 755 /usr/sbin/policy-rc.d
 # Resolve the signed archive once; record the exact downloaded packages before installation.
 apt-get update
-apt-get -y --download-only --no-install-recommends install "$@" /build-input/codium.deb
 mkdir -p /usr/share/mightora-image
-(cd /var/cache/apt/archives; find . -maxdepth 1 -name '*.deb' -type f -print0 | sort -z | xargs -0 -r sha256sum) > /usr/share/mightora-image/deb-sha256.txt
-apt-get -y --no-download --no-install-recommends install "$@" /build-input/codium.deb
+# APT passes absolute paths to the version-1 pre-install hook, before dpkg
+# and docker-clean delete archives. Preserve each archive's SHA-256.
+cat > /tmp/mightora-deb-hashes <<'EOF'
+#!/bin/sh
+set -eu
+while IFS= read -r package; do
+  test -f "$package"
+  hash=$(sha256sum "$package" | cut -d' ' -f1)
+  printf '%s  %s\n' "$hash" "$(basename "$package")"
+done >> /usr/share/mightora-image/deb-sha256.txt
+EOF
+chmod 755 /tmp/mightora-deb-hashes
+apt-get -y --no-install-recommends -o 'DPkg::Pre-Install-Pkgs::=/tmp/mightora-deb-hashes' install "$@" /build-input/codium_1.126.04524_arm64.deb
+test -s /usr/share/mightora-image/deb-sha256.txt
+sort -u /usr/share/mightora-image/deb-sha256.txt -o /usr/share/mightora-image/deb-sha256.txt
+rm /tmp/mightora-deb-hashes
 rm /usr/sbin/policy-rc.d
 if test -f /build-input/dotnet.tar.gz; then
   mkdir -p /opt/dotnet
