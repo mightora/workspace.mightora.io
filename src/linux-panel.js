@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id);
 const say=message=>$('linux-file-status').textContent=message;
 const path=$('linux-path'),text=$('linux-text'),files=$('linux-file-list');
 let ready=false,busy=false,opened=null;
-const dirty=()=>opened&&text.value!==opened.text;
+const dirty=()=>opened&&text.value!==opened.display;
 function controls(){
   for(const id of ['linux-refresh','linux-open','linux-new','linux-mkdir'])$(id).disabled=!ready||busy;
   $('linux-save').disabled=!ready||busy||!opened;
@@ -13,7 +13,7 @@ function controls(){
   path.disabled=!ready||busy;files.disabled=!ready||busy;
   text.disabled=busy||!opened;
 }
-function show(file){opened=file;text.value=file?.text||'';$('linux-active').textContent=file?WORKSPACE+'/'+file.path:'No file open';controls();}
+function show(file){opened=file?{...file,display:file.text.replace(/\r\n?/g,'\n')}:null;text.value=opened?.display||'';$('linux-active').textContent=file?WORKSPACE+'/'+file.path:'No file open';controls();}
 function mayReplace(){return !dirty()||window.confirm('Discard unsaved edits to the current Linux file?');}
 function getPath(){if(!validPath(path.value))throw Error('Enter a supported relative file or folder path.');return path.value;}
 async function refresh(vm){
@@ -39,7 +39,8 @@ $('linux-open').onclick=()=>action(async vm=>{if(!mayReplace())return;const file
 $('linux-new').onclick=()=>action(async()=>{if(!mayReplace())return;const name=getPath();show({path:name,text:'',hash:'missing'});say('New file: '+name+'. Save to create it in Linux; an existing file will never be silently replaced.');});
 $('linux-mkdir').onclick=()=>action(async vm=>{await createDirectory(vm,getPath());say('Created folder '+path.value+'.');});
 $('linux-save').onclick=()=>action(async vm=>{
-  const draft=text.value;
+  if(opened.hash!=='missing'&&!dirty()){say('No unsaved edits. Reopen to read terminal changes.');return;}
+  const draft=opened.text.includes('\r\n')&&!opened.text.replace(/\r\n/g,'').includes('\n')?text.value.replace(/\n/g,'\r\n'):text.value;
   const saved=await writeFile(vm,opened.path,draft,opened.hash);
   if(saved.text!==draft)throw Error('Linux file changed during saving. Download your edits before reopening.');
   show(saved);await refresh(vm);say('Saved to Linux: '+saved.path);
