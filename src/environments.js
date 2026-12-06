@@ -3,10 +3,13 @@
 export const IMAGE_CACHE='mightora-local-distro-images-v1';
 export const IMAGE_PREFIX='/__local_linux_image__/';
 export const RELEASE='https://github.com/pithings/unkernel/releases/tag/v0.3.0-261202-b033dc7';
+const UPSTREAM='https://mirror.unkernel.dev/github/pithings/unkernel/releases/download/v0.3.0-261202-b033dc7/';
+const DEBIAN_IMAGE={bytes:77791232,sha256:'3287d779063081d036e1e616ef0b41c601736ad46ad778ad048644a26eaa7450'};
 export const ENVIRONMENTS=Object.freeze({
   essential:Object.freeze({id:'essential',label:'Linux Essential (BusyBox)',memoryMiB:256,disk:'kwdata'}),
-  alpine:Object.freeze({id:'alpine',label:'Alpine Linux',memoryMiB:384,disk:'mightora-alpine',bytes:4046848,sha256:'2826402c876e22d1ac0fa07d9324eb66273234aaaf8e81b8b8521db517e3c395'}),
-  debian:Object.freeze({id:'debian',label:'Debian 13 (Trixie)',memoryMiB:512,disk:'mightora-debian',bytes:77791232,sha256:'3287d779063081d036e1e616ef0b41c601736ad46ad778ad048644a26eaa7450'})
+  alpine:Object.freeze({id:'alpine',label:'Alpine Linux',memoryMiB:384,disk:'mightora-alpine',imageFile:'alpine.erofs',bytes:4046848,sha256:'2826402c876e22d1ac0fa07d9324eb66273234aaaf8e81b8b8521db517e3c395'}),
+  debian:Object.freeze({id:'debian',label:'Debian 13 (Trixie)',memoryMiB:512,disk:'mightora-debian',imageFile:'debian.erofs',...DEBIAN_IMAGE}),
+  desktop:Object.freeze({id:'desktop',label:'Debian Desktop (Xfce + VSCodium setup)',memoryMiB:2048,disk:'mightora-debian-desktop',diskBytes:8*1024*1024*1024,imageFile:'debian.erofs',...DEBIAN_IMAGE})
 });
 export function environment(id){if(!Object.hasOwn(ENVIRONMENTS,id))throw Error('Unknown Linux environment');return ENVIRONMENTS[id];}
 export function imagePath(env){if(!env.sha256)throw Error('The Essential environment is already bundled');return IMAGE_PREFIX+env.sha256+'.erofs';}
@@ -27,10 +30,21 @@ export async function imageAvailable(id){
   const res=await cache.match(new URL(imagePath(env),location.origin).href);
   return res?.headers.get('X-Mightora-Image-SHA256')===env.sha256&&res.headers.get('Content-Length')===String(env.bytes);
 }
+export async function ensureImage(id,report=()=>{}){
+  const env=environment(id);
+  if(await imageAvailable(id))return;
+  if(!env.imageFile)throw Error('No image download available');
+  report('Downloading '+env.label+' from the pinned Unkernel mirror…');
+  const response=await fetch(UPSTREAM+env.imageFile,{credentials:'omit',signal:AbortSignal.timeout(180000)});
+  if(!response.ok)throw Error('Linux download returned HTTP '+response.status);
+  const blob=await response.blob();
+  report('Verifying Linux image…');
+  await importImage(blob,id);
+}
 export async function bootOptions(id){
   const env=environment(id);
   if(!await imageAvailable(id))throw Error('Import the verified '+env.label+' image before starting.');
-  const options={memoryMiB:env.memoryMiB,disks:[{kind:'data',template:'bundled',backend:'opfs',name:env.disk}],display:{width:1024,height:768}};
+  const options={memoryMiB:env.memoryMiB,disks:[{kind:'data',template:'bundled',backend:'opfs',name:env.disk,...(env.diskBytes?{size:env.diskBytes}:{})}],display:{width:1024,height:768}};
   if(env.sha256){
     const url=new URL(imagePath(env),location.origin).href;
     const res=await fetch(url,{method:'HEAD',cache:'no-store'});

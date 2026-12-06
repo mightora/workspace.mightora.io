@@ -1,8 +1,10 @@
-import {cp,mkdir,readdir,writeFile,rm} from 'node:fs/promises';
+import {cp,mkdir,readdir,writeFile,rm,mkdtemp} from 'node:fs/promises';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {createReadStream} from 'node:fs';
 import {stat} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {execFileSync} from 'node:child_process';
 await rm('dist',{recursive:true,force:true});await cp('src','dist',{recursive:true});
 await mkdir('dist/runtime',{recursive:true});await cp('node_modules/unkernel/dist','dist/runtime',{recursive:true});
 for(const name of ['LICENSE','LICENSE-MIT','THIRD-PARTY.md']) await cp('node_modules/unkernel/'+name,'dist/runtime/'+name);
@@ -28,6 +30,16 @@ await cp('node_modules/@xterm/xterm/css/xterm.css','dist/vendor/xterm.css');
 await cp('node_modules/@xterm/xterm/LICENSE','dist/vendor/xterm-LICENSE');
 await cp('node_modules/@xterm/addon-fit/lib/addon-fit.js','dist/vendor/fit.js');
 await cp('node_modules/@xterm/addon-fit/LICENSE','dist/vendor/fit-LICENSE');
+// Serve unmodified noVNC source under its original MPL/BSD/MIT terms.
+const novncCommit='a8dfd6a3ea3c74244f5ebdaa5a7f1023007a7820';
+const novncTemp=await mkdtemp(join(tmpdir(),'mightora-novnc-'));
+try{
+  execFileSync('git',['clone','--depth','1','--branch','v1.6.0','https://github.com/novnc/noVNC.git',novncTemp],{stdio:'inherit'});
+  if(execFileSync('git',['-C',novncTemp,'rev-parse','HEAD'],{encoding:'utf8'}).trim()!==novncCommit)throw Error('Unexpected noVNC source commit');
+  await mkdir('dist/vendor/novnc',{recursive:true});
+  for(const name of ['core','vendor','docs','LICENSE.txt','AUTHORS'])await cp(join(novncTemp,name),join('dist/vendor/novnc',name),{recursive:true});
+  await writeFile('dist/vendor/novnc/SOURCE.txt','Unmodified noVNC v1.6.0 source: https://github.com/novnc/noVNC/tree/'+novncCommit+'\nSee LICENSE.txt and docs/LICENSE.*.\n');
+}finally{await rm(novncTemp,{recursive:true,force:true});}
 async function walk(dir,prefix=''){const files=[];for(const e of await readdir(dir,{withFileTypes:true})){const p=prefix+e.name;if(e.isDirectory())files.push(...await walk(join(dir,e.name),p+'/'));else if(!p.endsWith('.map')&&!p.endsWith('.mts')&&!p.startsWith('runtime/node')&&!p.startsWith('runtime/cli'))files.push('/'+p);}return files;}
 await writeFile('dist/build.json',JSON.stringify({commit:process.env.GITHUB_SHA||'local',schema:1}));
 const files=(await walk('dist')).filter(p=>p!='/sw.js'&&p!='/_headers').sort();

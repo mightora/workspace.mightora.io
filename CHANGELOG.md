@@ -1,4 +1,11 @@
 # Changelog
+## Unreleased — static-only desktop provisioning
+- Automatic pinned Alpine/Debian image acquisition verified against actual upstream and cold offline restart.
+- Add experimental one-file locally built desktop package data import; no binary distribution or new infrastructure. Local desktop acceptance pending.
+- Remove proposed Cloudflare package relay at owner request.
+## Unreleased — desktop launcher (development; public package release gated)
+- Add automatic first-launch Linux image download, dedicated Debian Desktop profile, native Xfce and VSCodium launcher with local noVNC channel, package hash verification and independent persistent disk.
+- Integrated browser test verifies desktop installation, native IDE window and cold offline relaunch. Public package manifest stays empty pending delivery/source review.
 ## Unreleased — multiple Linux environments and graphical display
 - Add verified local Alpine/Debian image import, independent persistent disks, and real guest framebuffer canvas with focused keyboard/pointer input.
 - Test all three environments after cold offline restart and actual guest display/input. Full Xfce and native IDE remain separate experiments.

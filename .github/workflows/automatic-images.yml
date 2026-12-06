@@ -1,0 +1,20 @@
+name: Automatic Linux image acceptance
+on:
+  push:
+    branches: [roadmap/desktop-profile]
+    paths: ['.github/workflows/automatic-images.yml','src/environments.js']
+permissions:
+  contents: read
+jobs:
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: node scripts/browser-smoke.mjs --upstream-images
