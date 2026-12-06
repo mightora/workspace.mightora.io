@@ -8,10 +8,12 @@ let vm,starting=false,stopping=false,importing=false,prompt,term,fit,terminalDat
 const status=t=>$('status').textContent=t;
 const envStatus=t=>$('environment-status').textContent=t;
 const display=createDisplay($('linux-display'),$('display-status'),$('display-fullscreen'));
+const DESKTOP_READY='mightora.desktop.provisioned.v1';
 let desktopEnabled=false;
 const desktop=createDesktop($('xfce-display'),message=>{$('display-status').textContent=message;controls(!!vm);});
 async function checkDesktopRelease(){
   try{const res=await fetch('/desktop-bundle.json',{cache:'no-store'});const m=res.ok?await res.json():null;desktopEnabled=m?.schema===1&&m?.profile==='debian-desktop'&&Array.isArray(m.packages)&&m.packages.length>0;}catch{}
+  if(!desktopEnabled){try{desktopEnabled=localStorage.getItem(DESKTOP_READY)==='true'&&await imageAvailable('desktop');}catch{}}
   $('environment').querySelector('[value=desktop]').hidden=!desktopEnabled;
   $('desktop-launch-controls').hidden=!desktopEnabled;
   if(desktopEnabled)$('desktop-description').textContent='Launch Desktop to automatically prepare Xfce and VSCodium. Your desktop, files and applications remain on this device.';
@@ -90,6 +92,7 @@ $('boot').onclick=async()=>{
       $('display-status').textContent='Preparing desktop…';
       await provisionDesktop(machine,message=>{status(message);$('display-status').textContent=message;});
       await desktop.start(machine);
+      try{localStorage.setItem(DESKTOP_READY,'true');}catch{}
       $('desktop').scrollIntoView({block:'start'});
     }
     status('Linux running locally');
