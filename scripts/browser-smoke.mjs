@@ -109,6 +109,10 @@ try {
     failAsset=false;
     console.log('PASS interrupted offline preparation preserves previous snapshot');
     await context.close();
+    // Playwright offline emulation can miss service-worker fetches after a browser restart.
+    // Actually withdraw the origin, including keep-alive sockets, before cold launch.
+    await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});
+    assert.equal(server.listening,false);
     const beforeColdBoot=requestCount;
     context=await chromium.launchPersistentContext(profile,{headless:true,offline:true});
     context.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin+'/'))external.push(r.url());});
@@ -133,5 +137,5 @@ try {
 } finally {
   await context?.close();
   await rm(profile,{recursive:true,force:true});
-  await new Promise(resolve=>server.close(resolve));
+  if(server.listening)await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});
 }
