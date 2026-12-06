@@ -1,0 +1,31 @@
+name: Inspect pinned runtime
+on:
+  push:
+    branches: [spike/desktop-and-vscode]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Inspect SDK declarations and image provenance
+        run: |
+          find node_modules/unkernel -name '*.d.mts' | head -50
+          grep -nE -A 8 -B 2 'DataDiskSpec|DataDiskOptions|openDataDisk|interface Evdev|type Evdev|moveTo\(|readFrame\(|frame\(|domCodeToLinux|type Display' node_modules/unkernel/dist/*.d.mts | head -240 || true
+          node --input-type=module <<'JS'
+          import {fetchDistro} from 'unkernel/node';
+          import {createHash} from 'node:crypto';
+          import {createReadStream} from 'node:fs';
+          import {stat} from 'node:fs/promises';
+          for(const distro of ['alpine','debian']){
+            const p=await fetchDistro(distro);
+            const h=createHash('sha256');for await(const b of createReadStream(p))h.update(b);
+            console.log('DISTRO_METADATA='+JSON.stringify({distro,path:p,bytes:(await stat(p)).size,sha256:h.digest('hex')}));
+          }
+          JS
