@@ -1,29 +1,31 @@
 # Mightora Workspace roadmap
 
-Execution order: resolve prerequisites first; use AGENTS.md, docs/STATUS.md and docs/ACCEPTANCE.md as the execution contract. Status is evidence-based, not inferred from a build. Phase 4A is high priority after runtime, filesystem and required desktop/bridge prerequisites. Work on independent slices while blocked.
+Product direction (owner, 2026-12-06): a general-purpose local Linux workstation, not a specialist development toolkit. The Linux filesystem is canonical; tools should run inside Linux wherever practical. Keep legacy browser projects accessible without forcing migration. No specialist Power Platform labs in the core roadmap.
+
+Execution order: resolve prerequisites first; use AGENTS.md, docs/STATUS.md and docs/ACCEPTANCE.md as the execution contract. Status is evidence-based, not inferred from a build. Prioritise a complete Linux workstation over any optional IDE. Phase 4A follows runtime, filesystem and desktop/bridge prerequisites. Work on independent slices while blocked.
 
 - Phase 0: static deployment, shared brand, GitHub Pages migration and scoped Cloudflare headers.
 - Phase 1: browser boot, terminal lifecycle, persistent disk, offline PWA acceptance tests.
-- Phase 2: developer IDE: Monaco, xterm.js, multiple local projects, project JSON backup, one-way Linux staging, HTML preview and local utilities implemented pending browser verification; live guest file mounting and Git remain planned.
-- Phase 3: prebuilt offline Python, Node, C/C++, SQLite environments; experimental .NET and PCF compatibility.
+- Phase 2: terminal-first Linux workspace, persistent /data/workspace, direct guest file manager, conflict-safe text editing, export and filesystem recovery. Legacy project library remains available for backups/migration.
+- Phase 3: prebuilt offline Python, Node, C/C++, SQLite environments; optional general-purpose .NET toolchain.
 - Phase 4: Debian/Xfce graphical desktop, input, full screen.
-- Phase 5: Power Platform connector, plug-in, PCF, MCP, ALM labs.
+- Phase 5: standard Linux desktop applications, text editors, optional IDEs and package/environment management.
 - Phase 6: PostgreSQL, web preview, snapshots, opt-in networking.
-- Phase 7: community templates, embedded labs, extension system.
+- Phase 7: optional Linux environments and application catalogue.
 
 ## Execution backlog and gates
 - [x] P0: GitHub Pages production cutover and browser isolation verified; old Pages project removed. [Production browser evidence](https://github.com/mightora/workspace.mightora.io/actions/runs/47627022173). Rollback is a prior known-good GitHub Pages build; intermittent post-cutover 404 root cause not established.
 - [ ] P0: real browser boot/terminal, project staging and persistence; Playwright smoke tests and runtime API fixes. **Partial evidence:** Chromium 141 on Ubuntu 24.04 passed actual shell, terminal, project staging, shutdown and OPFS reload in [CI 47623501792](https://github.com/mightora/workspace.mightora.io/actions/runs/47623501792) at commit `1e03461459d725c3a3c5072dd0cec6912a7f2f54`; resize/interrupt, other browsers and production acceptance remain open.
 - [ ] P0: lockfile, licence/source compliance, CodeQL/dependency scanning, genuine quality badges and build provenance. npm lockfile and pinned Playwright implemented; Node 24 npm ci and build commit marker to verify through CI/deployment.
 - [ ] P0: offline cold boot, cache versioning, quota/range support and disconnected network test. **Partial evidence:** same CI run passed cached 206 response, disconnected page reopen, Linux execution and OPFS persistence in the same browser context; 4 byte-range unit tests passed. [CI 47627805071](https://github.com/mightora/workspace.mightora.io/actions/runs/47627805071) additionally verified transactional integrity-checked snapshot, interrupted-download recovery, quota/integrity failure unit tests, full Chromium process restart with local origin stopped, cached range and OPFS persistence. Production offline preparation, installability, real browser quota pressure, multi-version update/rollback and other browsers remain open.
-- [ ] P1: multiple-project reliability and bidirectional guest filesystem with conflicts, safe backups and restore.
+- [ ] P1: canonical persistent Linux filesystem and file manager, conflict-safe text editing, safe backups and restore; legacy project migration remains explicit.
 - [ ] P1: real Python and Node.js runtimes; offline examples and tests; TypeScript, local Git, SQLite.
 - [ ] P1: environment catalogue, pinned downloadable image manifests, integrity/size checks and optional caching.
 - [ ] P2: C/C++, .NET compatibility spike, multi-file preview, debugger and local guest bridge.
-- [ ] P2: Debian/Xfce and full IDE Phase 4A, then specialist Power Platform tools and remaining phases.
-- [ ] P3: advanced workspaces, PostgreSQL, snapshots, embedded labs, extension ecosystem, optional networking only after explicit review.
+- [ ] P2: Debian/Xfce and full IDE Phase 4A, then standard Linux desktop applications and remaining phases.
+- [ ] P3: advanced workspaces, PostgreSQL, snapshots, standard Linux application catalogue, optional networking only after explicit review.
 
-## Phase 4A — Full VS Code-class workspace (planned, high priority)
+## Phase 4A — Optional general-purpose Linux IDE (planned after desktop)
 
 Provide a separate, optional full IDE in addition to the lightweight Monaco workbench. Target Code - OSS / VSCodium running inside the local Debian ARM64 guest, with a graphical desktop integration; evaluate code-server as a browser-native alternative only if its guest HTTP and WebSocket transport can be bridged entirely within the browser. No remote compute, tunnel, public guest port or paid infrastructure. Evaluate official Microsoft VS Code only if its distribution and extension terms explicitly permit the intended use; do not redistribute proprietary Microsoft assets or Marketplace extensions without permission. Use Open VSX or locally imported compatible VSIX packages subject to their licences; do not assume Microsoft Marketplace, Copilot, Pylance or proprietary extensions are available.
 

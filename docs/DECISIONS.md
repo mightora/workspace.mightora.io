@@ -10,4 +10,6 @@
 
 - ADR-008 (2026-12-06): Stage offline assets in a separate cache, validate manifest sizes and SHA-256 hashes, publish active pointer only when complete. Keep prior complete snapshot and legacy cache for migration; on failure discard staging without modifying active pointer. Trade-off: more temporary storage and per-asset hashing memory; full quota pressure and multi-version rollout still require testing. No changes to user project or OPFS storage.
 
+- ADR-009 (2026-12-06): Owner requested a general-purpose Linux workspace. Prioritise the real Linux terminal, persistent guest files and standard Linux desktop/apps. Use /data/workspace as shell starting directory and canonical direct file panel. Retain original browser project storage and optional editor for access/backup rather than destructive migration. Specialist Power Platform labs removed from core roadmap. Explicit reopen/refresh and stale-content checks instead of background sync; binary operations and advanced filesystem commands remain terminal-based. No new networking, runtime packages or infrastructure.
+
 New ADRs: date, context, choice, alternatives, consequences, tests and rollback. Do not record guesses as user decisions.

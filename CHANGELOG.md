@@ -1,5 +1,8 @@
 # Changelog
-## Unreleased — offline reliability and reproducible release
+## Unreleased — Linux-first workspace
+- Put the actual Linux terminal first, start in persistent /data/workspace, add direct guest text-file panel with stale-write and symbolic-link checks, and retain legacy browser projects separately.
+- Refocus the roadmap on standard Linux tools and graphical desktop rather than specialist labs.
+## Previous unreleased — offline reliability and reproducible release
 - Commit npm-generated dependency lockfile, including Playwright; use npm ci in CI and release builds.
 - Add post-deploy strict HTTPS, exact build commit, isolation and actual browser Linux smoke check.
 - Generate a versioned SHA-256 asset manifest and build commit marker; verify every downloaded asset before switching the active offline cache. Keep the last complete snapshot on failed refresh.
