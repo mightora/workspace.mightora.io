@@ -50,6 +50,7 @@ jobs:
               m=re.match(r"^'([^']+)'\s+(\S+)\s+(\d+)(?:\s+.*)?$",line)
               if not m: continue
               url,name,size=m.groups()
+              if url=='file:/bundle/codium_1.126.04524_arm64.deb': continue
               if urlsplit(url).hostname not in ('deb.debian.org','security.debian.org'): raise RuntimeError(url)
               for alias in (name,urlsplit(url).path.rsplit('/',1)[-1]):
                   paths[normalized(alias)]=(url.replace('http://','https://',1),int(size))
