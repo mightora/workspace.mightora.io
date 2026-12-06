@@ -1,0 +1,25 @@
+name: Diagnose Workspace edge routing
+on:
+  push:
+    branches: [ops/pages-origin-verification]
+permissions:
+  contents: read
+jobs:
+  edge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Inspect public and direct origin responses
+        run: |
+          host=workspace.mightora.io
+          dig +short "$host"
+          for url in "https://$host/" "https://$host/?origin-check=$(date +%s)" "https://$host/app.js"; do
+            echo "Public URL: $url"
+            curl --max-time 20 -sS -D - -o /tmp/body "$url" || true
+            head -c 350 /tmp/body; echo
+          done
+          for ip in 185.199.108.153 185.199.109.153 185.199.110.153 185.199.111.153; do
+            echo "Direct origin: $ip"
+            curl --max-time 15 -sS --resolve "$host:443:$ip" -D - -o /tmp/body "https://$host/" || true
+            head -c 350 /tmp/body; echo
+          done
