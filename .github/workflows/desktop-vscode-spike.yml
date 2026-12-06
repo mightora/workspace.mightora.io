@@ -1,0 +1,47 @@
+name: Linux desktop and native IDE feasibility
+on:
+  push:
+    branches: [spike/desktop-and-vscode]
+    paths:
+      - '.github/workflows/desktop-vscode-spike.yml'
+      - 'scripts/desktop-vscode-spike.mjs'
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Download pinned VSCodium ARM64 package and verify release digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p probe-bundle/packages
+          tag=1.126.04524
+          asset=codium_${tag}_arm64.deb
+          gh api "repos/VSCodium/vscodium/releases/tags/$tag" > /tmp/codium-release.json
+          digest=$(jq -r --arg a "$asset" '.assets[] | select(.name==$a) | .digest' /tmp/codium-release.json)
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          curl --fail --location --retry 2 "https://github.com/VSCodium/vscodium/releases/download/$tag/$asset" -o "probe-bundle/$asset"
+          echo "${digest#sha256:}  probe-bundle/$asset" | sha256sum --check
+          echo "VSCodium package $tag $digest"
+      - name: Resolve ARM64 desktop dependencies from signed Debian repositories
+        run: |
+          docker run --rm -v "$PWD/probe-bundle:/bundle" debian:trixie-slim sh -euxc '
+            dpkg --add-architecture arm64
+            apt-get update
+            touch /tmp/empty-status
+            apt-get -o APT::Architecture=arm64 -o APT::Architectures::=arm64 -o Dir::State::status=/tmp/empty-status -o Dir::Cache::archives=/bundle/packages --download-only --no-install-recommends -y install xfce4-session xfwm4 xfdesktop4 xfce4-panel thunar xvfb x11vnc dbus-x11 xterm fonts-dejavu-core x11-utils xdotool git /bundle/codium_1.126.04524_arm64.deb
+            cp /bundle/codium_1.126.04524_arm64.deb /bundle/packages/
+            find /bundle/packages -maxdepth 1 -name "*.deb" | wc -l
+          '
+          sudo chown -R "$(id -u):$(id -g)" probe-bundle
+          du -sh probe-bundle/packages
+      - run: node scripts/desktop-vscode-spike.mjs
