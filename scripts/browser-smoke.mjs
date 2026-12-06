@@ -107,9 +107,15 @@ try {
     assert.equal(external.length,downloads,'no further upstream requests after cold restart');
     assert.equal(requestCount,beforeColdBoot);
     console.log('PASS real automatic first-launch downloads of Alpine and Debian and cold offline restart without manual import');
-  }else if(process.argv.includes('--desktop')){
+  }else if(process.argv.includes('--desktop')||process.argv.includes('--local-desktop')){
     await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
     await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+    if(process.argv.includes('--local-desktop')){
+      assert.equal(await page.locator('#launch-desktop').isVisible(),false);
+      await page.locator('#local-desktop-setup > summary').click();
+      await page.locator('#desktop-bundle-file').setInputFiles(process.env.MIGHTORA_LOCAL_BUNDLE);
+      await page.waitForFunction(()=>document.querySelector('#desktop-import-status').textContent.includes('Bundle selected.'),{},{timeout:30000});
+    }
     await page.locator('#launch-desktop').waitFor({state:'visible',timeout:30000});
     // Use actual verified upstream bytes, intercepted only for this isolated CI
     // test; upstream CORS was separately verified in Chromium.
