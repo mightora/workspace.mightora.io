@@ -59,6 +59,9 @@ try {
   assert.equal(await page.evaluate(()=>crossOriginIsolated),true,'COOP/COEP isolation');
   const support=await page.evaluate(async()=> (await import('/runtime/web.mjs')).checkSupport());
   assert.equal(support.ok,true,JSON.stringify(support));
+  assert.equal(await page.locator('#legacy').getAttribute('open'),null,'legacy projects collapsed by default');
+  assert.ok(await page.locator('#workspace').evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector('#legacy'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+  await page.locator('#legacy > summary').click();
   await page.locator('#monaco-host').waitFor({state:'visible',timeout:60000});
   await page.locator('#terminal .xterm').waitFor({state:'visible'});
   const boot=async()=>{
@@ -79,6 +82,41 @@ try {
   assert.equal(script.exitCode,7);
   assert.match(script.stdout,/MIGHTORA_STDOUT/); assert.match(script.stderr,/MIGHTORA_STDERR/);
   console.log('PASS actual Linux uname, stdin, stdout, stderr, exit status');
+  await page.locator('#input').fill('printf "MIGHTORA_HOME:%s:%s\\n" "$PWD" "$HOME"');
+  await page.locator('#send').click();
+  await page.waitForFunction(()=>document.querySelector('#terminal .xterm-rows')?.textContent.includes('MIGHTORA_HOME:/data/workspace:/data/workspace'),{},{timeout:30000});
+  const fsAction=async(id,message)=>{
+    await page.locator(id).click();
+    await page.waitForFunction(msg=>document.querySelector('#linux-file-status').textContent.includes(msg),message,{timeout:30000});
+  };
+  await page.locator('#linux-path').fill('scripts');
+  await fsAction('#linux-mkdir','Created folder scripts');
+  await page.locator('#linux-path').fill('scripts/notes.txt');
+  await fsAction('#linux-new','New file: scripts/notes.txt');
+  const originalText='hello from editor — café\\n';
+  await page.locator('#linux-text').fill(originalText);
+  await fsAction('#linux-save','Saved to Linux: scripts/notes.txt');
+  assert.equal((await exec('cat',['/data/workspace/scripts/notes.txt'])).stdout,originalText);
+  await exec('sh',['-c','printf "%s" "terminal changed it" > /data/workspace/scripts/notes.txt']);
+  await page.locator('#linux-text').fill('stale draft');
+  await fsAction('#linux-save','Conflict: file changed in Linux');
+  assert.equal((await exec('cat',['/data/workspace/scripts/notes.txt'])).stdout,'terminal changed it');
+  page.once('dialog',d=>d.accept());
+  await fsAction('#linux-open','Opened scripts/notes.txt');
+  assert.equal(await page.locator('#linux-text').inputValue(),'terminal changed it');
+  await exec('ln',['-s','/data','/data/workspace/outside']);
+  await page.locator('#linux-path').fill('outside/mightora-smoke.txt');
+  await fsAction('#linux-open','symbolic link');
+  await page.locator('#linux-path').fill('scripts/notes.txt');
+  await fsAction('#linux-new','New file: scripts/notes.txt');
+  await page.locator('#linux-text').fill('must not replace');
+  await fsAction('#linux-save','Conflict: file already exists');
+  assert.equal((await exec('cat',['/data/workspace/scripts/notes.txt'])).stdout,'terminal changed it');
+  page.once('dialog',d=>d.accept());
+  await fsAction('#linux-open','Opened scripts/notes.txt');
+  await page.locator('#linux-text').fill('persistent Linux file');
+  await fsAction('#linux-save','Saved to Linux: scripts/notes.txt');
+  console.log('PASS Linux-first home, guest file panel, Unicode, two-way edits, conflicts and symbolic link refusal');
   await page.locator('#input').fill("printf 'MIGHTORA_%s\\n' 'TERMINAL_OK'");
   await page.locator('#send').click();
   await page.waitForFunction(()=>document.querySelector('#terminal .xterm-rows')?.textContent.includes('MIGHTORA_TERMINAL_OK'),{},{timeout:30000});
@@ -90,6 +128,7 @@ try {
   await page.reload({waitUntil:'load'});
   await boot();
   assert.equal((await exec('cat',['/data/mightora-smoke.txt'])).stdout,'persistent-smoke');
+  assert.equal((await exec('cat',['/data/workspace/scripts/notes.txt'])).stdout,'persistent Linux file');
   await stop();
   console.log('PASS interactive terminal, project staging, shutdown and OPFS persistence across reload');
   if(process.argv.includes('--offline')){
@@ -125,6 +164,7 @@ try {
     await boot();
     assert.equal((await exec('cat',['/data/mightora-smoke.txt'])).stdout,'persistent-smoke');
     assert.equal((await exec('uname',['-s'])).stdout.trim(),'Linux');
+    assert.equal((await exec('cat',['/data/workspace/scripts/notes.txt'])).stdout,'persistent Linux file');
     await stop();
     assert.equal(requestCount,beforeColdBoot,'no requests reached the local server during disconnected boot');
     console.log('PASS cached disconnected boot and disk persistence after full Chromium process restart');
