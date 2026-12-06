@@ -12,6 +12,7 @@ Execution order: resolve prerequisites first; use AGENTS.md, docs/STATUS.md and 
 - Phase 5: standard Linux desktop applications, text editors, optional IDEs and package/environment management.
 - Phase 6: PostgreSQL, web preview, snapshots, opt-in networking.
 - Phase 7: optional Linux environments and application catalogue.
+- Phase 8 (future, optional): browser-local x86 virtual machines, DOS and legacy Windows compatibility exploration.
 
 ## Execution backlog and gates
 - [x] P0: GitHub Pages production cutover and browser isolation verified; old Pages project removed. [Production browser evidence](https://github.com/mightora/workspace.mightora.io/actions/runs/47627022173). Rollback is a prior known-good GitHub Pages build; intermittent post-cutover 404 root cause not established.
@@ -40,5 +41,19 @@ Provide a full native IDE as a core product milestone; the legacy Monaco workben
 Dependencies: reliable local Linux boot, shared filesystem, language runtimes and image distribution; graphical integration for desktop Code - OSS or a proven local WebSocket bridge for code-server. This is a feasibility-gated milestone, not a claim that the full IDE currently works.
 
 References: https://github.com/microsoft/vscode ; https://github.com/VSCodium/vscodium ; https://github.com/coder/code-server ; https://code.visualstudio.com/docs/supporting/faq ; https://open-vsx.org/
+
+## Phase 8 — Optional local x86, DOS and Windows virtual machines (future exploration)
+
+Keep the general-purpose Linux workstation as the core product. Explore a separate, optional browser-local virtual machine capability after the existing Linux desktop and full IDE milestones; do not replace or delay them. All items below are proposed and unverified.
+
+- [ ] Evaluate v86 (JavaScript/WebAssembly x86 PC emulation), PCjs (JavaScript historical PC emulation) and js-dos (DOSBox-based DOS/Windows 9x workloads); compare compatibility, performance, licensing and integration cost before selecting an engine.
+- [ ] Prototype FreeDOS and lightweight x86 Linux; investigate ReactOS compatibility and stability. Consider Windows 3.x, 95, 98, 2000 and XP with user-supplied lawfully licensed media, subject to demonstrated boot and application compatibility. Do not redistribute proprietary OS images, BIOS assets or applications without permission. Modern Windows 10/11 is not a committed target.
+- [ ] Explore a VirtualBox-style local machine manager: named machines, create/import/delete, start/stop/restart, configurable RAM and virtual disks, local ISO/disk mounting, graphical console, keyboard/pointer and full-screen controls.
+- [ ] Investigate independent persistent machine disks using OPFS or IndexedDB, storage quotas, snapshots, clone, export/import, backup/restore and safe handling of untrusted guest images. Preserve existing Linux environments and their storage.
+- [ ] Explore downloadable/cached emulator and legally redistributable guest assets, integrity-checked manifests, offline boot and restart; assess GitHub Pages size limits and offline packaging feasibility. No backend compute or paid infrastructure by default.
+- [ ] Keep guest networking disabled by default. Treat virtual-machine networking and external connectivity as separate, opt-in, feasibility- and security-reviewed work; no public exposure or assumption of direct browser networking.
+- [ ] Acceptance before promoting any feature: actual guest boot and application execution, persistent disk and snapshot recovery, offline restart, resource/performance measurements, desktop and mobile browser compatibility (including Safari/iOS where supported), isolation, keyboard accessibility and licence/source compliance. Publish tested compatibility and explicit limitations rather than claiming support for unverified operating systems.
+
+References: https://github.com/copy/v86 ; https://www.pcjs.org/ ; https://js-dos.com/ ; https://www.freedos.org/ ; https://reactos.org/
 
 Release gates: actual browser execution, offline restart, storage recovery, security scanning, licence/source compliance, mobile and keyboard tests. No portable standalone edition. No paid infrastructure by default. Do not mark untested features complete.
