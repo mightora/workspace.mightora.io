@@ -16,4 +16,6 @@
 
 - ADR-011 (2026-12-06): Owner requires simple one-click launch rather than manual package setup. Use automatic verified image acquisition, independent desktop disk and manifest-driven package installation, with noVNC over local guest bytes. No public package relay or redistribution until approved/compliant. Upstream browser CORS probe succeeded for Unkernel Debian image but not tested Debian package mirrors or pinned GitHub VSCodium asset. Keep desktop hidden from unprovisioned public sessions until package delivery is resolved; remove unexplained blank framebuffer. CI-only assets are not production release approval.
 
+- ADR-012 (2026-12-06): Owner withdrew Cloudflare relay approval because ongoing quota monitoring is unwanted. Retain static GitHub Pages, Cloudflare DNS/proxy/headers only. Add optional one-file, locally built trusted desktop package data import for early use without public binary redistribution; not a portable web app and not the final public one-click experience. Package hashes check integrity, not authenticity of arbitrary local inputs. Do not introduce a Worker, proxy, paid resource or quota-monitored backend. Automatic public desktop remains gated.
+
 New ADRs: date, context, choice, alternatives, consequences, tests and rollback. Do not record guesses as user decisions.
