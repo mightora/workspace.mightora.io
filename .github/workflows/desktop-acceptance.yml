@@ -7,6 +7,10 @@ on:
       - 'scripts/desktop-source-inventory.py'
       - 'scripts/build-desktop-bundle.mjs'
       - 'src/desktop-bundle.js'
+      - 'src/desktop.js'
+      - 'src/desktop-packages.js'
+      - 'src/app.js'
+      - 'scripts/browser-smoke.mjs'
 permissions:
   contents: read
 jobs:
@@ -51,22 +55,6 @@ jobs:
         run: |
           node scripts/build-desktop-bundle.mjs /tmp/mightora-desktop.mwdeb --from-directory probe-bundle/packages
           MIGHTORA_LOCAL_BUNDLE=/tmp/mightora-desktop.mwdeb node scripts/browser-smoke.mjs --local-desktop
-      - name: Generate CI-only package manifest (never published)
-        run: |
-          mkdir -p dist/desktop-packages
-          cp probe-bundle/packages/*.deb dist/desktop-packages/
-          node --input-type=module <<'JS'
-          import {readdir,readFile,writeFile} from 'node:fs/promises';
-          import {createHash} from 'node:crypto';
-          const packages=[];
-          for(const name of (await readdir('dist/desktop-packages')).sort()){
-            const bytes=await readFile('dist/desktop-packages/'+name);
-            packages.push({name,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex'),url:'/desktop-packages/'+encodeURIComponent(name)});
-          }
-          await writeFile('dist/desktop-bundle.json',JSON.stringify({schema:1,profile:'debian-desktop',architecture:'arm64',packages}));
-          console.log('CI desktop package count',packages.length);
-          JS
-      - run: node scripts/browser-smoke.mjs --desktop
       - name: Inventory corresponding source archives (not a publication approval)
         run: |
           docker run --rm -v "$PWD/probe-bundle:/bundle" -v "$PWD/scripts/desktop-source-inventory.py:/inventory.py:ro" debian:trixie-slim sh -euxc '
