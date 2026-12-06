@@ -1,11 +1,105 @@
 import {initWorkspace} from './linux-files.js';
-const $=id=>document.getElementById(id);let vm,starting=false,stopping=false,prompt,term,fit,terminalData;const status=t=>$('status').textContent=t;const output=t=>{const el=$('output');el.textContent=(el.textContent+t).slice(-150000);el.scrollTop=el.scrollHeight;};let lastLinuxState='stopped';function controls(running){$('boot').disabled=running||starting;$('stop').disabled=!running||starting||stopping;$('input').disabled=!running||starting||stopping;$('send').disabled=!running||starting||stopping;const state=running&&!starting&&!stopping?'running':'stopped';if(state!==lastLinuxState){lastLinuxState=state;window.dispatchEvent(new CustomEvent('linux-state',{detail:state}));}}
-$('boot').onclick=async()=>{if(vm||starting)return;starting=true;controls(false);try{status('Checking WebAssembly support…');const {checkSupport,createKernel}=await import('/runtime/web.mjs');const support=await checkSupport();if(!support.ok)throw Error(support.problems.join('; '));status('Booting local Linux…');const machine=await createKernel({worker:true,cpus:crossOriginIsolated?2:1,memoryMiB:256,disks:[{kind:'data',template:'bundled',backend:'opfs'}]});vm=machine;const decoder=new TextDecoder();machine.onOutput(bytes=>{if(term)term.write(bytes);else output(decoder.decode(bytes,{stream:true}));});if(term){machine.resize(term.cols,term.rows);terminalData?.dispose();terminalData=term.onData(data=>{if(vm===machine&&!starting&&!stopping)machine.write(data);});}machine.exited.then(result=>{if(vm===machine){vm=null;stopping=false;terminalData?.dispose();controls(false);status('Linux exited: '+result.reason);}});status('Waiting for Linux shell…');const ready=await machine.exec('true',[]);if(ready.exitCode!==0)throw Error('Guest shell readiness check failed: '+ready.exitCode);await initWorkspace(machine);if(vm!==machine)throw Error('Linux exited before readiness');machine.write('export HOME=/data/workspace; cd "$HOME"\n');status('Linux running locally');}catch(e){const failed=vm;vm=null;terminalData?.dispose();if(failed){try{await failed.stop();}catch(cleanup){console.warn('Linux cleanup failed',cleanup);}}status('Boot failed: '+e.message);}finally{starting=false;controls(!!vm);}};
-export function getMachine(){if(!vm||starting||stopping)throw Error('Linux shell is not ready');return vm;}export async function runShellScript(source){return getMachine().exec('sh',['-s'],{input:source});}export async function runProjectFile(root,name){return getMachine().exec('sh',[root+'/'+name],{cwd:root});}
-function initTerminal(){if(typeof window.Terminal!=='function')return;term=new window.Terminal({convertEol:false,cursorBlink:true,theme:{background:'#111827',foreground:'#d1fae5'},scrollback:3000});term.open($('terminal'));if(window.FitAddon){fit=new window.FitAddon.FitAddon();term.loadAddon(fit);const resize=()=>{fit.fit();if(vm)vm.resize(term.cols,term.rows);};new ResizeObserver(resize).observe($('terminal'));resize();}term.writeln('Start Linux to open the interactive terminal.');}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initTerminal,{once:true});else initTerminal();
+import {environment,imageAvailable,importImage,bootOptions} from './environments.js';
+import {createDisplay} from './display.js';
+
+const $=id=>document.getElementById(id);
+let vm,starting=false,stopping=false,importing=false,prompt,term,fit,terminalData,activeEnvironment=null;
+const status=t=>$('status').textContent=t;
+const envStatus=t=>$('environment-status').textContent=t;
+const display=createDisplay($('linux-display'),$('display-status'),$('display-fullscreen'));
+const output=t=>{const el=$('output');el.textContent=(el.textContent+t).slice(-150000);el.scrollTop=el.scrollHeight;};
+let lastLinuxState='stopped';
+function controls(running){
+  $('boot').disabled=running||starting||importing;
+  $('stop').disabled=!running||starting||stopping;
+  $('input').disabled=!running||starting||stopping;
+  $('send').disabled=!running||starting||stopping;
+  $('environment').disabled=running||starting||importing;
+  $('import-environment').disabled=running||starting||importing||$('environment').value==='essential';
+  const state=running&&!starting&&!stopping?'running':'stopped';
+  if(state!==lastLinuxState){lastLinuxState=state;window.dispatchEvent(new CustomEvent('linux-state',{detail:state}));}
+}
+async function refreshEnvironment(){
+  const id=$('environment').value;
+  try{
+    const env=environment(id);const available=await imageAvailable(id);
+    if($('environment').value!==id||importing)return;
+    envStatus(env.label+(available?' · Ready to start':' · Import the pinned '+id+'.erofs image')+' · '+env.memoryMiB+' MiB guest memory · Separate persistent disk');
+  }catch(e){envStatus(e.message);}
+}
+$('environment').onchange=()=>{controls(!!vm);void refreshEnvironment();};
+$('import-environment').onclick=()=>$('environment-image').click();
+$('environment-image').onchange=async()=>{
+  const file=$('environment-image').files[0],id=$('environment').value;
+  $('environment-image').value='';
+  if(!file||vm||starting||importing)return;
+  importing=true;controls(false);envStatus('Verifying and storing the image locally…');
+  try{await importImage(file,id);envStatus(environment(id).label+' · Verified and stored locally');}
+  catch(e){envStatus('Import failed: '+e.message);}
+  finally{importing=false;controls(!!vm);}
+};
+$('boot').onclick=async()=>{
+  if(vm||starting||importing)return;
+  const id=$('environment').value;
+  starting=true;controls(false);
+  try{
+    status('Checking WebAssembly support…');
+    const runtime=await import('/runtime/web.mjs');
+    const support=await runtime.checkSupport();if(!support.ok)throw Error(support.problems.join('; '));
+    const options=await bootOptions(id);
+    status('Booting local Linux…');
+    const machine=await runtime.createKernel({...options,worker:true,cpus:crossOriginIsolated?2:1,onDisplay:display.onDisplay});
+    vm=machine;activeEnvironment=id;display.attach(machine,runtime);
+    const decoder=new TextDecoder();
+    machine.onOutput(bytes=>{if(term)term.write(bytes);else output(decoder.decode(bytes,{stream:true}));});
+    if(term){
+      machine.resize(term.cols,term.rows);terminalData?.dispose();
+      terminalData=term.onData(data=>{if(vm===machine&&!starting&&!stopping)machine.write(data);});
+    }
+    machine.exited.then(result=>{
+      if(vm===machine){vm=null;activeEnvironment=null;stopping=false;terminalData?.dispose();display.detach();controls(false);status('Linux exited: '+result.reason);}
+    });
+    status('Waiting for Linux shell…');
+    const ready=await machine.exec('true',[]);if(ready.exitCode!==0)throw Error('Guest shell readiness check failed: '+ready.exitCode);
+    await initWorkspace(machine,id!=='essential');
+    if(vm!==machine)throw Error('Linux exited before readiness');
+    machine.write('export HOME=/data/workspace; cd "$HOME"\n');
+    status('Linux running locally');
+  }catch(e){
+    const failed=vm;vm=null;activeEnvironment=null;terminalData?.dispose();display.detach();
+    if(failed){try{await failed.stop();}catch(cleanup){console.warn('Linux cleanup failed',cleanup);}}
+    status('Boot failed: '+e.message);
+  }finally{starting=false;controls(!!vm);}
+};
+export function getMachine(){if(!vm||starting||stopping)throw Error('Linux shell is not ready');return vm;}
+export function getActiveEnvironment(){return activeEnvironment;}
+export async function runShellScript(source){return getMachine().exec('sh',['-s'],{input:source});}
+export async function runProjectFile(root,name){return getMachine().exec('sh',[root+'/'+name],{cwd:root});}
+function initTerminal(){
+  if(typeof window.Terminal!=='function')return;
+  term=new window.Terminal({convertEol:false,cursorBlink:true,theme:{background:'#111827',foreground:'#d1fae5'},scrollback:3000});
+  term.open($('terminal'));
+  if(window.FitAddon){fit=new window.FitAddon.FitAddon();term.loadAddon(fit);const resize=()=>{fit.fit();if(vm)vm.resize(term.cols,term.rows);};new ResizeObserver(resize).observe($('terminal'));resize();}
+  term.writeln('Start Linux to open the interactive terminal.');
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initTerminal,{once:true});else initTerminal();
 $('command').onsubmit=e=>{e.preventDefault();if(vm&&!starting&&!stopping){vm.write($('input').value+'\n');$('input').value='';}};
-$('stop').onclick=async()=>{if(!vm||starting||stopping)return;const machine=vm;stopping=true;controls(true);status('Shutting down…');try{await machine.sync();if(vm===machine)machine.write('poweroff\n');}catch(e){if(vm===machine){stopping=false;controls(true);status('Shutdown failed: '+e.message);}}};
+$('stop').onclick=async()=>{
+  if(!vm||starting||stopping)return;
+  const machine=vm,id=activeEnvironment;stopping=true;controls(true);status('Shutting down…');
+  try{
+    await machine.sync();
+    if(vm!==machine)return;
+    if(id==='essential')machine.write('poweroff\n');
+    else{
+      const result=await machine.exec('poweroff',[],{user:'root'});
+      if(vm===machine&&result.exitCode!==0)throw Error(result.stderr||'Poweroff failed');
+    }
+  }catch(e){if(vm===machine){stopping=false;controls(true);status('Shutdown failed: '+e.message);}}
+};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js',{type:'module'}).catch(e=>status('Offline service unavailable: '+e.message));
 $('offline').onclick=async()=>{try{status('Downloading offline assets…');const reg=await navigator.serviceWorker.ready;const channel=new MessageChannel();channel.port1.onmessage=e=>{if(e.data?.type==='progress'){const {done,total}=e.data;status('Downloading and verifying offline assets… '+Math.round(done/Math.max(total,1)*100)+'%');}else{status(String(e.data));channel.port1.close();$('offline').disabled=false;}};$('offline').disabled=true;reg.active.postMessage({type:'prepare'},[channel.port2]);}catch(e){$('offline').disabled=false;status(e.message);}};
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt=e;$('install').hidden=false;});$('install').onclick=async()=>{if(prompt){await prompt.prompt();prompt=null;$('install').hidden=true;}};
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt=e;$('install').hidden=false;});
+$('install').onclick=async()=>{if(prompt){await prompt.prompt();prompt=null;$('install').hidden=true;}};
 $('network').onclick=()=>{$('origins').textContent=[...new Set(performance.getEntriesByType('resource').map(e=>new URL(e.name).origin))].join('\n');};
+controls(false);void refreshEnvironment();
