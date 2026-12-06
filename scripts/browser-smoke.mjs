@@ -92,10 +92,14 @@ try {
     await page.locator('#offline').click();
     await page.waitForFunction(()=>/Offline assets cached|Offline preparation failed/.test(document.querySelector('#status').textContent),{},{timeout:240000});
     assert.match(await page.locator('#status').textContent(),/^Offline assets cached/);
+    const full=await page.evaluate(async()=>Array.from(new Uint8Array(await (await fetch('/icon.svg')).arrayBuffer()).slice(0,8)));
     await page.close();
     await context.setOffline(true);
     page=await context.newPage();
     await page.goto(origin,{waitUntil:'load',timeout:60000});
+    const range=await page.evaluate(async()=>{const res=await fetch('/icon.svg',{headers:{Range:'bytes=0-7'}});return {status:res.status,header:res.headers.get('content-range'),bytes:Array.from(new Uint8Array(await res.arrayBuffer()))};});
+    assert.equal(range.status,206);assert.match(range.header,/^bytes 0-7\//);assert.deepEqual(range.bytes,full);
+    console.log('PASS cached offline byte range');
     await boot();
     assert.equal((await exec('cat',['/data/mightora-smoke.txt'])).stdout,'persistent-smoke');
     assert.equal((await exec('uname',['-s'])).stdout.trim(),'Linux');
