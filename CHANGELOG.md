@@ -1,4 +1,7 @@
 # Changelog
+## Unreleased — multiple Linux environments and graphical display
+- Add verified local Alpine/Debian image import, independent persistent disks, and real guest framebuffer canvas with focused keyboard/pointer input.
+- Test all three environments after cold offline restart and actual guest display/input. Full Xfce and native IDE remain separate experiments.
 ## Unreleased — Linux-first workspace
 - Put the actual Linux terminal first, start in persistent /data/workspace, add direct guest text-file panel with stale-write and symbolic-link checks, and retain legacy browser projects separately.
 - Refocus the roadmap on standard Linux tools and graphical desktop rather than specialist labs.

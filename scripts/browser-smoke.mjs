@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
-import { stat, mkdtemp, rm } from 'node:fs/promises';
+import { stat, mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve, sep, extname } from 'node:path';
 import { chromium } from 'playwright';
+import {fetchDistro} from 'unkernel/node';
 
 const root = resolve('dist');
 const types = { '.html':'text/html', '.js':'text/javascript', '.mjs':'text/javascript', '.css':'text/css', '.json':'application/json', '.wasm':'application/wasm', '.webmanifest':'application/manifest+json', '.svg':'image/svg+xml', '.png':'image/png', '.woff2':'font/woff2', '.ttf':'font/ttf' };
@@ -76,6 +77,7 @@ try {
     assert.equal(await page.locator('#boot').isEnabled(),true);
   };
   await boot();
+  assert.equal(await page.locator('#environment').isDisabled(),true);
   const uname=await exec('uname',['-s']);
   assert.equal(uname.exitCode,0); assert.equal(uname.stdout.trim(),'Linux');
   const script=await exec('sh',['-s'],{input:'printf "MIGHTORA_STDOUT\\n"; printf "MIGHTORA_STDERR\\n" >&2; exit 7\n'});
@@ -131,6 +133,63 @@ try {
   assert.equal((await exec('cat',['/data/workspace/scripts/notes.txt'])).stdout,'persistent Linux file');
   await stop();
   console.log('PASS interactive terminal, project staging, shutdown and OPFS persistence across reload');
+  if(process.argv.includes('--environments')){
+    await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+    await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+    for(const id of ['alpine','debian']){
+      const image=await fetchDistro(id);
+      await page.locator('#environment').selectOption(id);
+      await page.locator('#environment-image').setInputFiles(image);
+      await page.waitForFunction(()=>/Verified and stored locally|Import failed:/.test(document.querySelector('#environment-status').textContent),{},{timeout:120000});
+      assert.match(await page.locator('#environment-status').textContent(),/Verified and stored locally/);
+      await boot();
+      assert.equal(await page.evaluate(async()=>(await import('/app.js')).getActiveEnvironment()),id);
+      const os=await exec('cat',['/etc/os-release']);
+      assert.match(os.stdout,new RegExp('ID='+id));
+      assert.notEqual((await exec('cat',['/data/mightora-smoke.txt'])).exitCode,0,'Essential disk is isolated');
+      assert.equal((await exec('sh',['-c','printf "%s" "$1" > /data/workspace/environment.txt','sh',id])).exitCode,0);
+      assert.equal((await exec('cat',['/data/workspace/environment.txt'])).stdout,id);
+      assert.equal((await exec('test',['-e','/dev/fb0'])).exitCode,0,'real framebuffer device');
+      await stop();
+    }
+    for(const id of ['alpine','debian']){
+      await page.locator('#environment').selectOption(id);
+      await boot();
+      assert.equal((await exec('cat',['/data/workspace/environment.txt'])).stdout,id);
+      await stop();
+    }
+    await page.locator('#environment').selectOption('essential');
+    await boot();
+    assert.equal((await exec('cat',['/data/mightora-smoke.txt'])).stdout,'persistent-smoke');
+    assert.notEqual((await exec('cat',['/data/workspace/environment.txt'])).exitCode,0);
+    if(process.env.MIGHTORA_DISPLAY_PROBE){
+      const binary=(await readFile(process.env.MIGHTORA_DISPLAY_PROBE)).toString('base64');
+      const copied=await exec('sh',['-c','base64 -d > /tmp/mightora-display-probe && chmod 700 /tmp/mightora-display-probe'],{input:binary});
+      assert.equal(copied.exitCode,0,copied.stderr);
+      await page.evaluate(async()=>{
+        const vm=(await import('/app.js')).getMachine();
+        const process=await vm.spawn('/tmp/mightora-display-probe',[],{pty:false});
+        window.displayProbe={process,out:'',err:''};
+        process.stdout.pipeTo(new WritableStream({write:b=>window.displayProbe.out+=new TextDecoder().decode(b)})).catch(()=>{});
+        process.stderr.pipeTo(new WritableStream({write:b=>window.displayProbe.err+=new TextDecoder().decode(b)})).catch(()=>{});
+      });
+      const pixel=(r,g,b)=>page.waitForFunction(([r,g,b])=>{
+        const canvas=document.querySelector('#linux-display');
+        const p=canvas.getContext('2d').getImageData(canvas.width>>1,canvas.height>>1,1,1).data;
+        return canvas.dataset.live==='true'&&Math.abs(p[0]-r)<8&&Math.abs(p[1]-g)<8&&Math.abs(p[2]-b)<8;
+      },[r,g,b],{timeout:20000});
+      await pixel(210,25,35);
+      await page.locator('#linux-display').focus();
+      await page.keyboard.press('a');
+      await pixel(20,200,40);
+      await page.locator('#linux-display').click();
+      await pixel(20,40,220);
+      await page.waitForFunction(()=>window.displayProbe.out.includes('Guest received keyboard and pointer'),{},{timeout:10000});
+      console.log('PASS real ARM64 Linux framebuffer rendered to canvas and guest received keyboard/pointer events');
+    }
+    await stop();
+    console.log('PASS verified image imports, actual Alpine and Debian boots, separate persistent disks and framebuffer devices');
+  }
   if(process.argv.includes('--offline')){
     await page.locator('#offline').click();
     await page.waitForFunction(()=>/Offline assets cached|Offline preparation failed/.test(document.querySelector('#status').textContent),{},{timeout:240000});
@@ -166,6 +225,15 @@ try {
     assert.equal((await exec('uname',['-s'])).stdout.trim(),'Linux');
     assert.equal((await exec('cat',['/data/workspace/scripts/notes.txt'])).stdout,'persistent Linux file');
     await stop();
+    if(process.argv.includes('--environments')){
+      for(const id of ['alpine','debian']){
+        await page.locator('#environment').selectOption(id);
+        await boot();
+        assert.equal((await exec('cat',['/data/workspace/environment.txt'])).stdout,id);
+        await stop();
+      }
+      console.log('PASS imported Alpine and Debian boot from local cache after cold disconnected restart');
+    }
     assert.equal(requestCount,beforeColdBoot,'no requests reached the local server during disconnected boot');
     console.log('PASS cached disconnected boot and disk persistence after full Chromium process restart');
   }

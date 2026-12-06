@@ -30,13 +30,27 @@ done
 target="$parent/$remaining"
 [ ! -L "$target" ] || fail 'Symbolic links are not supported in the file panel'
 `;
-export async function initWorkspace(vm){
-  await exec(vm,`set -eu
+export async function initWorkspace(vm,regularUser=false){
+  if(!regularUser){
+    await exec(vm,`set -eu
 [ -d /data ] && [ ! -L /data ] || { echo 'Persistent data directory unavailable' >&2; exit 1; }
 [ ! -L /data/workspace ] || { echo 'Workspace is a symbolic link' >&2; exit 1; }
 mkdir -p /data/workspace
 [ -d /data/workspace ] || exit 1
 `);
+    return;
+  }
+  // Do not recursively change ownership or permissions of an existing workspace.
+  const result=await vm.exec('sh',['-c',`set -eu
+[ -d /data ] && [ ! -L /data ] && [ ! -L /data/workspace ] || exit 1
+if [ ! -e /data/workspace ]; then
+  mkdir -m 700 /data/workspace
+  chown "$(id -u user):$(id -g user)" /data/workspace
+fi
+[ -d /data/workspace ]
+`],{user:'root'});
+  if(result.exitCode!==0)throw Error('Could not initialise persistent user directory: '+result.stderr);
+  await exec(vm,'test -w /data/workspace && test -x /data/workspace');
 }
 export async function listFiles(vm){
   const output=await exec(vm,rootCheck+`find . -type f -print0 | head -c 131072
