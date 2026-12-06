@@ -25,4 +25,11 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run build
+      - name: Compile ephemeral ARM64 graphics probe
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+          aarch64-linux-gnu-gcc -Os -static -s test/guest-display.c -o /tmp/mightora-display-probe
       - run: node scripts/browser-smoke.mjs --offline --environments
+        env:
+          MIGHTORA_DISPLAY_PROBE: /tmp/mightora-display-probe
