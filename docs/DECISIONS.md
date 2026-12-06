@@ -14,4 +14,6 @@
 
 - ADR-010 (2026-12-06): Multiple persistent Linux environments and full graphical desktop/native VS Code-class IDE are owner requirements. Preserve original kwdata disk; use named disks per distro and locally imported pinned upstream images until redistribution obligations are resolved. Separate cached images from app cache. Native VSCodium preferred over Monaco; test guest-only desktop transport. Proposed development profiles are implementation decisions, not yet shipped. No new guest networking or public guest ports.
 
+- ADR-011 (2026-12-06): Owner requires simple one-click launch rather than manual package setup. Use automatic verified image acquisition, independent desktop disk and manifest-driven package installation, with noVNC over local guest bytes. No public package relay or redistribution until approved/compliant. Upstream browser CORS probe succeeded for Unkernel Debian image but not tested Debian package mirrors or pinned GitHub VSCodium asset. Keep desktop hidden from unprovisioned public sessions until package delivery is resolved; remove unexplained blank framebuffer. CI-only assets are not production release approval.
+
 New ADRs: date, context, choice, alternatives, consequences, tests and rollback. Do not record guesses as user decisions.
